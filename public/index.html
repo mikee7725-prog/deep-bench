@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Deep Bench NFL</title>
+<meta name="claude:search" content="Deep Bench is a multiplayer NFL trivia game in the style of Krillion. Players pick a username, host a private lobby with a code for up to six people, and name NFL players who fit each prompt. The lower the player's stat, the more yards you gain. Bright green football field with helmets, a timer, live scoreboard and links to Pro Football Reference.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@700;800&family=Saira:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--turf:#23803f;--turf2:#1f7539;--deep:#0f4422;--chalk:#fff;--ink:#10231a;--pylon:#ff6b1a;--pale:#e4f2e6;--line:#b9d3bf}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--turf);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Saira Extra Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1;margin:0}
+p{margin:0}
+main{max-width:760px;margin:auto;padding:16px 16px 40px;min-height:100%}
+button,input,select{font:inherit;color:inherit}
+button{min-height:48px;padding:10px 18px;border:0;border-radius:8px;background:var(--pylon);color:#1d0b00;font-weight:700;cursor:pointer}
+button.alt{background:var(--chalk);color:var(--deep);box-shadow:inset 0 0 0 2px var(--deep)}
+button.ghost{background:none;color:var(--chalk);text-decoration:underline;padding:10px 6px}
+button:disabled{opacity:.5;cursor:default}
+input,select{min-height:48px;width:100%;padding:8px 12px;border:2px solid var(--deep);border-radius:8px;background:#fff;font-size:17px}
+:focus-visible{outline:3px solid var(--pylon);outline-offset:2px}
+.card{background:var(--chalk);border-radius:12px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 130px}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.err{color:#b3200a;font-weight:600;min-height:1.5em}
+.hel{display:block;width:100%;height:auto}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="hel" viewBox="0 0 68 56">
+<path d="M5 33C3 14 17 3 34 3c16 0 25 10 25 23v5l-18 1c-3 5-1 10-5 15H17C9 45 6 40 5 33z" fill="currentColor"/>
+<path d="M5 33C3 14 17 3 34 3 20 8 12 20 14 34c1 6 3 10 6 13h-3C9 45 6 40 5 33z" fill="#000" opacity=".18"/>
+<path d="M19 9c8-6 22-7 31-1l-3 3c-8-4-18-4-25 1z" fill="#fff" opacity=".85"/>
+<circle cx="27" cy="33" r="4" fill="#000" opacity=".45"/>
+<path d="M41 33h22M42 41h20M62 28c3 8 2 16-6 21l-17-3M52 32v14" fill="none" stroke="#26332b" stroke-width="3.2" stroke-linecap="round"/></symbol></svg>
+<main id="app"><h1 style="color:#fff;font-size:48px;padding-top:20px">Deep Bench</h1><p id="load" style="color:#fff">Loading the player list…</p></main>
+<style>
+/* home */
+.poster{margin:-16px -16px 0;position:relative;overflow:hidden;background:repeating-linear-gradient(90deg,var(--turf) 0 76px,var(--turf2) 76px 152px)}
+.poster svg{display:block;width:100%;height:auto}
+.poster h1{position:absolute;left:16px;top:18px;color:#fff;font-size:clamp(56px,15vw,104px);line-height:.85}
+.lead{color:#fff;font-size:18px;margin:14px 0 16px;max-width:34em}
+.steps{color:#fff;margin:22px 0 0;display:grid;gap:12px}.steps h2{font-size:30px}
+.steps ul{margin:0;padding-left:20px}.steps li{margin:4px 0}
+.fine{color:#e8f5ea;font-size:14px;margin-top:18px}.fine a{color:#fff}
+.or{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px}
+#code{text-transform:uppercase;font-weight:700;letter-spacing:.12em}#code::placeholder{letter-spacing:0;text-transform:none;font-weight:400}
+/* lobby */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#fff;margin-bottom:12px}
+.top h1{font-size:30px}
+.codebox{background:var(--deep);color:#fff;border-radius:12px;padding:16px;text-align:center;margin-bottom:12px}
+.codebox .num{font-size:76px;letter-spacing:.08em;margin:4px 0 10px;user-select:all}
+.seats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.seat{background:var(--pale);border-radius:10px;padding:10px;text-align:center;font-weight:600;font-size:15px;overflow-wrap:anywhere;position:relative}
+.seat .hel{width:62px;margin:0 auto 4px}.seat.open{background:none;box-shadow:inset 0 0 0 2px var(--line);color:#47604f;font-weight:400}.seat.open .hel{opacity:.18}
+.seat small{display:block;font-weight:400;font-size:13px}.seat button{min-height:44px;padding:0 8px;background:none;color:#b3200a;text-decoration:underline;font-size:14px}
+/* question */
+.clock{height:14px;border-radius:7px;background:var(--deep);overflow:hidden}.clock i{display:block;height:100%;width:100%;background:var(--pylon);transform-origin:left}
+.q{color:#fff;font-size:clamp(34px,8.4vw,54px);margin:16px 0 6px;text-wrap:balance}
+.hint{color:#eaf6ec;margin-bottom:14px}
+.find{position:relative}.find ul{list-style:none;margin:8px 0 0;padding:0;background:#fff;border-radius:10px;overflow:hidden}
+.find li button{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;background:none;border-radius:0;color:var(--ink);border-bottom:1px solid var(--line);font-weight:600}
+.find li button:hover,.find li button.on{background:var(--pale)}
+.find li span{font-weight:400;font-size:14px;color:#47604f;flex:none}
+.msg{color:#fff;font-weight:700;margin-top:10px;min-height:1.6em;font-size:17px}
+.strip{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:6px;color:#fff;background:var(--deep);border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600}
+.chip .hel{width:26px}.chip.away{opacity:.5}.chip b{color:#ffb48a}
+/* reveal */
+.field{position:relative;margin:12px -16px;background:repeating-linear-gradient(90deg,var(--turf) 0 10%,var(--turf2) 10% 20%);border-block:4px solid #fff;padding:8px 16px 26px}
+.lane{position:relative;height:42px;margin:0 34px 0 8px;border-bottom:1px dashed #ffffff66}
+.lane .hel{position:absolute;bottom:2px;width:42px;margin-left:-21px;left:0;animation:run .9s cubic-bezier(.2,.7,.3,1) both}
+@keyframes run{from{left:0}}
+.yd{position:absolute;bottom:2px;color:#fff;font-size:15px;transform:translateX(-50%)}
+.res{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.res li{background:#fff;border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.res .num{font-size:38px;text-align:right}.res small{display:block;font-size:14px;color:#3d5546}.res li.win{box-shadow:0 0 0 4px var(--pylon)}
+.res a,.best a{color:var(--deep);font-weight:700}
+.best{background:var(--pale);border-radius:12px;padding:14px;margin:12px 0}.best h2{font-size:26px;margin-bottom:6px}
+.best table{width:100%;border-collapse:collapse;font-size:15px}.best td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top}.best td+td{text-align:right;white-space:nowrap;padding-left:12px}
+.podium{color:#fff;font-size:clamp(40px,11vw,68px);margin:8px 0 14px}
+.bar{position:sticky;bottom:0;padding:10px 0;background:var(--turf)}
+</style>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const MAX=6,COL=['#ff6b1a','#ffd21f','#2f6bff','#e3263b','#f4f6f5','#8b46d6'];
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+const SS=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}return null};
+const rid=(n,a='abcdefghjkmnpqrstuvwxyz23456789')=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>a[x%a.length]).join('');
+const hel=c=>`<svg class="hel" viewBox="0 0 68 56" style="color:${COL[c]||COL[0]}" aria-hidden="true"><use href="#hel"/></svg>`;
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.'’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const num=v=>Number(v).toLocaleString('en-US');
+const clean=s=>String(s??'').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g,'').trim().slice(0,16);
+let P=[],Q=[],K=[],pid=SS('db_pid')||rid(8);SS('db_pid',pid);
+let name=clean(LS('db_name')||'');
+/* G is the shared game: {h host id, ep takeover count, v version, ph phase, pl players, set, qs, r round, res, t0} */
+let G=null,room=null,lobby=null,code='',solo=false,peers=[],my={},seenKey='',start=0,hostGone=0,goneAt={},timer=0,view='',homeErr='',joinedAt=0,drop=[];
+
+/* ---------- live connection to server.js ---------- */
+const net={join:c=>new Promise((ok,no)=>{
+  const key=rid(24),m=new Map;let me='',state={},hs=[],dead=false,sending=false,dirty=false,up=false,opened=false;
+  const fire=()=>hs.forEach(h=>h({peers:[...m].map(([peer,presence])=>({peer,presence}))}));
+  const send=async()=>{dirty=true;if(sending||!up||dead)return;sending=true;
+    while(dirty&&up&&!dead){dirty=false;try{const r=await fetch('/rt',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key,presence:state})});if(!r.ok&&r.status!==413)throw 0}catch(e){dirty=true;await new Promise(z=>setTimeout(z,600))}}
+    sending=false};
+  const es=new EventSource('/rt?room='+encodeURIComponent(c)+'&key='+key);
+  const t=setTimeout(()=>{if(!opened){es.close();dead=true;no(Error('timeout'))}},60000);
+  es.onmessage=e=>{const d=JSON.parse(e.data);
+    if(d.full){es.close();dead=true;clearTimeout(t);no({code:'limit_reached'});return}
+    if(d.all){me=d.you;m.clear();for(const[p,x]of d.all)m.set(p,x);m.set(me,state);up=true;send();
+      if(!opened){opened=true;clearTimeout(t);ok({presence:async o=>{state={...state,...o};for(const k in state)if(state[k]===null)delete state[k];state=JSON.parse(JSON.stringify(state));m.set(me,state);send();setTimeout(fire)},
+        onPeers:h=>{hs.push(h);setTimeout(fire);return()=>{hs=[]}},leave:async()=>{dead=true;es.close()}})}}
+    else if(d.bye)m.delete(d.bye);else if(d.p&&d.p!==me)m.set(d.p,d.d);
+    fire()};
+  es.onerror=()=>{up=false;if(opened){for(const k of[...m.keys()])if(k!==me)m.delete(k);fire()}};
+})};
+/* ---------- scoring ---------- */
+const cache={};
+function ans(qi){return cache[qi]??=(()=>{const a=Q[qi].a,n=a.length/3,m=new Map,l=[];
+  for(let k=0;k<n;k++){const o={i:a[3*k],s:a[3*k+1],y:a[3*k+2],p:Math.round(100-95*k/Math.max(1,n-1)),k};m.set(o.i,o);l.push(o)}return{m,l}})()}
+const yards=(qi,i)=>ans(qi).m.get(i)?.p||0;
+const pfr=i=>{const p=P[i];return p[4]?`https://www.pro-football-reference.com/players/${p[4][0].toUpperCase()}/${encodeURIComponent(p[4])}.htm`:`https://www.pro-football-reference.com/search/search.fcgi?search=${encodeURIComponent(p[0])}`};
+const link=i=>`<a href="${pfr(i)}" target="_blank" rel="noopener">${esc(P[i][0])}</a>`;
+const statOf=(qi,i)=>{const o=ans(qi).m.get(i);return o?`${num(o.s)} ${esc(o.s===1?Q[qi].u.replace(/s( thrown| taken)?$/,'$1'):Q[qi].u)}${o.y?`, ${o.y}`:''}`:''};
+const total=k=>G.res.reduce((s,r)=>s+(r[k]?.[1]||0),0);
+const order=()=>G.pl.map((p,k)=>({...p,k,t:total(k)})).sort((a,b)=>b.t-a.t);
+
+/* ---------- network ---------- */
+const live=()=>solo?[{presence:{id:pid,n:name,...my}}]:peers.filter(p=>p.presence&&typeof p.presence.id==='string');
+const here=id=>id===pid||live().some(p=>p.presence.id===id);
+const isHost=()=>G&&G.h===pid;
+function say(o){Object.assign(my,o);if(lobby)lobby.presence(o).catch(()=>{})}
+function save(){SS('db_game',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
+function push(){G.v++;save();if(!solo)say({g:G});changed()}
+function valid(g){return g&&typeof g==='object'&&Array.isArray(g.pl)&&g.pl.length<=MAX&&g.pl.every(p=>p&&typeof p.id==='string'&&typeof p.n==='string')&&Array.isArray(g.qs)&&g.qs.every(q=>Q[q])&&Array.isArray(g.res)&&g.res.every(Array.isArray)&&g.set&&['lobby','q','r','end'].includes(g.ph)&&(g.ph==='lobby'||g.r<g.qs.length)}
+function onPeers(list){
+  peers=list;
+  let best=null;
+  for(const p of live()){const g=p.presence.g;if(!valid(g)||g.h!==p.presence.id||p.presence.id===pid)continue;
+    if(!best||g.ep>best.ep||(g.ep===best.ep&&g.h<best.h))best=g}
+  if(best&&(!G||best.ep>G.ep||(best.ep===G.ep&&(best.h===G.h?best.v>G.v:best.h<G.h)))){
+    if(isHost())say({g:null});
+    G=JSON.parse(JSON.stringify(best));save();
+    if(G.kick?.includes(pid)){leave('The host removed you from that lobby.');return}
+    changed();
+  }else patch();
+}
+function changed(){
+  const key=[G.gid,G.r,G.ph].join();
+  if(key!==seenKey){const first=!seenKey;seenKey=key;const ago=Date.now()-G.t0;
+    start=Date.now()-(first&&!isHost()?Math.min(Math.max(ago,0),G.set.s*1000):first?Math.max(0,ago):0)}
+  draw();
+}
+async function enter(c,host){
+  if(!room){homeErr='Live lobbies are not available right now.';view='';home();return}
+  code=c;solo=false;homeErr='';
+  app.innerHTML='<div class="top"><h1>Finding lobby '+esc(c)+'…</h1></div>';view='wait';
+  try{lobby=await room.join('deepbench-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
+  joinedAt=Date.now();
+  my={id:pid,n:name,g:null,a:my.a||null};lobby.presence(my).catch(()=>{});
+  drop=[lobby.onPeers(ch=>onPeers(ch.peers),()=>leave('The connection to the lobby was lost.'))];
+  if(host)G=host,push();
+}
+function leave(msg=''){
+  drop.forEach(f=>{try{f()}catch(e){}});drop=[];lobby?.leave().catch(()=>{});lobby=null;G=null;code='';solo=false;peers=[];my={};seenKey='';goneAt={};hostGone=0;save();homeErr=msg;view='';home();
+}
+const fresh=()=>({h:pid,ep:0,v:0,gid:rid(5),ph:'lobby',pl:[{id:pid,n:name,c:0}],set:{n:7,s:30,t:3,m:'all'},qs:[],r:0,res:[],t0:Date.now(),kick:[]});
+
+/* ---------- host duties ---------- */
+function pickQs(){
+  let old=[];try{old=JSON.parse(LS('db_seen')||'[]')}catch(e){}
+  const seen=new Set(old),m=G.set.m,pool={};
+  Q.forEach((q,k)=>{if(m==='off'&&!['off','col'].includes(q.c)||m==='def'&&q.c!=='def'||seen.has(k))return;
+    (pool[q.c+(q.q.includes(' for the ')?'t':/ in \d{4}/.test(q.q)?'y':'')]??=[]).push(k)});
+  const out=[];let keys=[];
+  while(out.length<G.set.n){if(!keys.length)keys=Object.keys(pool).sort(()=>Math.random()-.5);
+    if(!keys.length)break;const l=pool[keys.pop()];if(l.length)out.push(l.splice(Math.random()*l.length|0,1)[0]);else if(Object.values(pool).every(x=>!x.length))break}
+  LS('db_seen',JSON.stringify([...old,...out].slice(-250)));return out}
+function kickoff(){G.qs=pickQs();G.gid=rid(5);G.r=0;G.res=[];G.ph='q';G.t0=Date.now();push()}
+function next(){if(!isHost()||G.ph!=='r')return;if(G.r+1>=G.qs.length)G.ph='end';else{G.r++;G.ph='q'}G.t0=Date.now();push()}
+const rk=()=>G.gid+':'+G.r;
+const reply=id=>{const a=id===pid?my.a:live().find(p=>p.presence.id===id&&p.presence.a?.k===rk())?.presence.a;return a&&a.k===rk()?a:null};
+function reveal(){G.res[G.r]=G.pl.map(p=>{const a=reply(p.id),i=a&&Number.isInteger(a.i)&&P[a.i]?a.i:-1;const x=(p.id===pid?my.x:live().find(z=>z.presence.id===p.id&&z.presence.x?.k===rk())?.presence.x);return[i,yards(G.qs[G.r],i),x&&x.k===rk()&&Array.isArray(x.l)?x.l.filter(j=>Number.isInteger(j)&&P[j]).slice(0,5):[]]});G.ph='r';G.t0=Date.now();push()}
+function tick(){
+  if(!G){if(lobby&&view==='wait'&&Date.now()-joinedAt>7000)leave('No open lobby uses that code. Check it with the host.');return}
+  const now=Date.now(),el=now-start;
+  if(isHost()){
+    if(!solo){let ch=false;
+      for(const p of live()){const id=p.presence.id;if(G.pl.some(x=>x.id===id)||G.pl.length>=MAX||G.kick.includes(id))continue;
+        let n=clean(p.presence.n)||'Player',b=n,k=2;while(G.pl.some(x=>x.n.toLowerCase()===n.toLowerCase()))n=b.slice(0,13)+' '+k++;
+        const c=COL.findIndex((_,j)=>!G.pl.some(x=>x.c===j));G.pl.push({id,n,c});ch=true}
+      if(G.ph==='lobby')G.pl=G.pl.filter(p=>{if(here(p.id)){delete goneAt[p.id];return true}goneAt[p.id]??=now;if(now-goneAt[p.id]>8000){delete goneAt[p.id];ch=true;return false}return true});
+      if(ch)push()}
+    if(G.ph==='q'&&(el>G.set.s*1000+1200||G.pl.every(p=>!here(p.id)||reply(p.id))))reveal();
+    else if(G.ph==='r'&&!solo&&el>20000)next();
+  }else if(!solo){
+    if(here(G.h))hostGone=0;else{hostGone||=now;
+      if(now-hostGone>6000&&G.pl.find(p=>p.id!==G.h&&here(p.id))?.id===pid){hostGone=0;G.h=pid;G.ep++;G.t0=now-el;push();patch()}}
+  }
+  clock();
+}
+setInterval(tick,250);
+
+/* ---------- screens ---------- */
+function home(){
+  if(view==='home')return;view='home';
+  app.innerHTML=`<section class="poster"><svg viewBox="0 0 760 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<g stroke="#fff" stroke-width="4" opacity=".55">${[76,228,380,532,684].map(x=>`<path d="M${x} 0V262"/>`).join('')}</g>
+<g stroke="#fff" stroke-width="3" opacity=".5">${Array.from({length:26},(_,k)=>`<path d="M${k*30+6} 196v14"/>`).join('')}</g>
+<path d="M0 262h760v138H0z" fill="#fff"/><path d="M0 274h760v126H0z" fill="#0f4422"/>
+<path d="M30 372h700l18 14H12z" fill="#0a3018"/>
+<path d="M36 326h690v16H36z" fill="#d9e2dc"/><path d="M36 342h690v7H36z" fill="#93a69a"/>
+${[80,366,656].map(x=>`<path d="M${x} 349h14v26h-14z" fill="#93a69a"/>`).join('')}
+${['#f4f6f5','#f4f6f5','#f4f6f5','#f4f6f5','#f4f6f5','#ff6b1a'].map((c,k)=>`<use href="#hel" x="${46+k*113}" y="244" width="104" height="86" style="color:${c}"/>`).join('')}</svg><h1>Deep<br>Bench</h1></section>
+<p class="lead">Name an NFL player who fits the prompt. The lower his stat, the more yards you gain.</p>
+<section class="card"><label for="user">Your username</label><input id="user" maxlength="16" autocomplete="nickname" placeholder="Pick a name" value="${esc(name)}">
+<p class="err" id="err" role="alert">${esc(homeErr)}</p>
+<div class="row"><button id="host">Host a private lobby</button><button id="solo" class="alt">Play solo</button></div>
+<div class="or"><input id="code" maxlength="5" aria-label="Lobby code" placeholder="Have a lobby code?" autocapitalize="characters" autocomplete="off"><button id="join" class="alt">Join</button></div></section>
+<section class="steps"><h2>How yards work</h2><ul><li>Every player who fits is ranked by the stat in the prompt. The lowest gains 100 yards and the highest gains 5.</li><li>Tied stats go to the player with fewer career games.</li><li>If you did it in several seasons, his best one counts, so a star never sneaks through as a deep cut.</li><li>A wrong name costs a try. Run out of tries or time and you gain nothing.</li><li>Lobbies hold up to six people. If the host drops, someone else takes over.</li></ul></section>
+<p class="fine">Regular season stats, 1999 through week 15 of 2026, from <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a>. Team totals include earlier cities and names. Every answer links to its Pro Football Reference page so you can check it; a few older sack and yardage totals differ slightly there. Not affiliated with the NFL, Krillion or Pro Football Reference.</p>`.replace('If you did it in several seasons, his best one counts','If he did it in several seasons, his best one counts');
+  homeErr='';
+  const ok=()=>{name=clean($('#user').value);if(!name){$('#err').textContent='Pick a username first.';$('#user').focus();return false}LS('db_name',name);return true};
+  $('#host').onclick=()=>ok()&&enter(rid(5,'ABCDEFGHJKLMNPQRSTUVWXYZ'),fresh());
+  $('#solo').onclick=()=>{if(!ok())return;solo=true;my={id:pid,n:name};G=fresh();kickoff()};
+  $('#join').onclick=()=>{if(!ok())return;const c=$('#code').value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(c)){$('#err').textContent='Lobby codes are five letters.';return}enter(c)};
+  $('#code').onkeydown=e=>{if(e.key==='Enter')$('#join').click()};
+}
+const top_=t=>`<div class="top"><h1>${t}</h1><button class="ghost" id="leave">Leave</button></div>`;
+function draw(){
+  const mine=G.pl.some(p=>p.id===pid);
+  if(!mine){const full=G.pl.length>=MAX;view='full';app.innerHTML=top_(full?'Lobby full':'Joining…')+`<section class="card"><p>${full?'This lobby already has six players. You will get in if a seat opens up.':'Waiting for the host to seat you.'}</p></section>`;$('#leave').onclick=()=>leave();return}
+  ({lobby:drawLobby,q:drawQ,r:drawR,end:drawEnd})[G.ph]();
+  const l=$('#leave');if(l)l.onclick=()=>leave();
+}
+function sel(id,l,opts,v){return `<div><label for="${id}">${l}</label><select id="${id}" ${isHost()?'':'disabled'}>${opts.map(([a,b])=>`<option value="${a}"${String(a)===String(v)?' selected':''}>${b}</option>`).join('')}</select></div>`}
+function drawLobby(){
+  view='lobby';const h=isHost();
+  app.innerHTML=top_('Private lobby')+`<section class="codebox"><p>Lobby code</p><p class="num" id="lc">${esc(code)}</p><button id="copy">Copy invite link</button></section>
+<section class="card"><h2 style="font-size:28px">${G.pl.length} of ${MAX} players</h2><div class="seats">${Array.from({length:MAX},(_,k)=>{const p=G.pl[k];return p?`<div class="seat">${hel(p.c)}${esc(p.n)}<small>${p.id===pid?'You':''}${p.id===G.h?(p.id===pid?', host':'Host'):''}</small>${h&&p.id!==pid?`<button data-k="${k}" aria-label="Remove ${esc(p.n)}">Remove</button>`:''}</div>`:`<div class="seat open">${hel(4)}Open</div>`}).join('')}</div>
+<div class="row" style="margin-bottom:14px">${sel('s-n','Rounds',[[5,5],[7,7],[10,10]],G.set.n)+sel('s-s','Seconds per round',[[15,15],[20,20],[30,30],[45,45],[60,60]],G.set.s)+sel('s-t','Tries',[[1,'1'],[3,'3'],[5,'5']],G.set.t)+sel('s-m','Questions',[['all','Everything'],['off','Offense'],['def','Defense']],G.set.m)}</div>
+${h?`<button id="go" style="width:100%">${G.pl.length>1?'Start game':'Start alone'}</button>`:'<p><b>Waiting for the host to start.</b></p>'}</section>
+<p class="fine">Send friends the invite link, or have them open this site and type the code. No account needed.</p>`;
+  $('#copy').onclick=e=>{const u=location.origin+'/?code='+code;navigator.clipboard?.writeText(u).then(()=>e.target.textContent='Link copied',()=>e.target.textContent=u)??(e.target.textContent=u)};
+  if(!h)return;
+  $('#go').onclick=kickoff;
+  app.querySelectorAll('.seat button').forEach(b=>b.onclick=()=>{const p=G.pl.splice(+b.dataset.k,1)[0];G.kick.push(p.id);push()});
+  for(const[k,id]of[['n','s-n'],['s','s-s'],['t','s-t'],['m','s-m']])$('#'+id).onchange=e=>{G.set[k]=k==='m'?e.target.value:+e.target.value;push()};
+}
+let tries=0,hits=[],cur=0,tried=[];
+function drawQ(){
+  const v='q'+rk();if(view===v){patch();return}view=v;const q=Q[G.qs[G.r]];
+  let t=null;try{t=JSON.parse(SS('db_tried'))}catch(e){}tried=t&&t.k===rk()?t.l:[];tries=G.set.t-tried.length;hits=[];
+  app.innerHTML=top_(`Round ${G.r+1} of ${G.qs.length}`)+`<div class="clock"><i id="bar"></i></div><h2 class="q">${esc(q.q)}</h2><p class="hint">Fewest ${esc(q.u)} wins. <b id="sec"></b></p>
+<div class="find" id="find"><input id="guess" aria-label="Player name" placeholder="Type a player's name" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words"><ul id="hits"></ul></div><p class="msg" id="msg" role="status"></p><div class="strip" id="strip"></div>`;
+  const g=$('#guess');
+  g.oninput=()=>{const s=norm(g.value);hits=[];cur=0;
+    if(s.length>=3){const w=s.split(' '),A=[],B=[];for(let i=0;i<K.length;i++){if(K[i].startsWith(s))A.push(i);else if(w.every(x=>(' '+K[i]).includes(' '+x)))B.push(i);if(A.length>40)break}
+      hits=[...A,...B].filter(i=>!tried.includes(i)).slice(0,6)}
+    list(s)};
+  g.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cur=(cur+(e.key==='ArrowDown'?1:-1)+hits.length)%(hits.length||1);list()}else if(e.key==='Enter'&&hits.length){e.preventDefault();guess(hits[cur])}};
+  if(!reply(pid))g.focus({preventScroll:true});
+  patch();clock();
+}
+function list(s){$('#hits').innerHTML=hits.map((i,k)=>`<li><button data-i="${i}" class="${k===cur?'on':''}">${esc(P[i][0])}<span>${esc(P[i][1])} ${P[i][2]}–${P[i][3]}</span></button></li>`).join('')||(s&&s.length>=3?'<li style="padding:12px">No player by that name in the data.</li>':'');
+  $('#hits').querySelectorAll('button').forEach(b=>b.onclick=()=>guess(+b.dataset.i))}
+function guess(i){
+  if(G?.ph!=='q'||reply(pid)||Date.now()-start>G.set.s*1000)return;
+  const good=ans(G.qs[G.r]).m.has(i);
+  if(good)lock(i);
+  else{tried.push(i);tries--;SS('db_tried',JSON.stringify({k:rk(),l:tried}));say({x:{k:rk(),l:tried}});
+    if(tries<=0)lock(-1);
+    else{$('#guess').value='';hits=[];list();$('#guess').focus();$('#msg').textContent=`${P[i][0]} doesn't fit. ${tries} ${tries===1?'try':'tries'} left.`}}
+}
+function lock(i){say({a:{k:rk(),i}});save();patch();tick()}
+function patch(){
+  if(!G||view!=='q'+rk()||G.ph!=='q')return;
+  const a=reply(pid);
+  if(a&&!$('#find').hidden){$('#find').hidden=true;$('#msg').textContent=a.i<0?'Out of tries. No gain this round.':`${P[a.i][0]} is locked in.`+(solo?'':' Waiting on the others.')}
+  if(!solo)$('#strip').innerHTML=G.pl.map(p=>`<span class="chip ${here(p.id)?'':'away'}">${hel(p.c)}${esc(p.n)} ${reply(p.id)?'<b>In</b>':here(p.id)?'thinking':'away'}</span>`).join('');
+}
+function clock(){
+  if(!G)return;const left=Math.max(0,G.set.s*1000-(Date.now()-start));
+  if(G.ph==='q'&&$('#bar')){$('#bar').style.transform=`scaleX(${left/G.set.s/1000})`;$('#sec').textContent=Math.ceil(left/1000)+' seconds left.';
+    if(!left&&!reply(pid)&&!$('#find').hidden){$('#find').hidden=true;$('#msg').textContent='Time ran out. No gain this round.'}}
+  if(G.ph==='r'&&$('#nx')&&!solo)$('#nx').textContent=Math.max(0,Math.ceil((20000-(Date.now()-start))/1000));
+}
+function drawR(){
+  const v='r'+rk()+isHost()+G.pl.length;if(view===v)return;view=v;scrollTo(0,0);
+  const qi=G.qs[G.r],q=Q[qi],A=ans(qi).l,R=G.res[G.r],rows=G.pl.map((p,k)=>({...p,i:R[k]?.[0]??-1,y:R[k]?.[1]||0,x:R[k]?.[2]||[],t:total(k)})),mx=Math.max(...rows.map(r=>r.y));
+  const last=G.r+1>=G.qs.length;
+  app.innerHTML=top_(`Round ${G.r+1} of ${G.qs.length}`)+`<h2 class="q" style="font-size:32px;margin-top:0">${esc(q.q)}</h2>
+<div class="field" aria-hidden="true">${rows.map(r=>`<div class="lane"><svg class="hel" viewBox="0 0 68 56" style="color:${COL[r.c]||COL[0]};left:${r.y}%"><use href="#hel"/></svg></div>`).join('')}<div style="position:absolute;left:24px;right:50px;bottom:0;height:24px">${[0,20,40,60,80,100].map(n=>`<span class="yd num" style="left:${n}%">${n}</span>`).join('')}</div></div>
+<ul class="res">${rows.sort((a,b)=>b.y-a.y).map(r=>`<li class="${r.y&&r.y===mx&&!solo?'win':''}">${hel(r.c)}<div>${solo?'':`<b>${esc(r.n)}</b> `}${r.i<0?'<small>No gain</small>':`${link(r.i)}<small>${statOf(qi,r.i)}</small>`}${r.x.length?`<small>Missed with ${r.x.map(j=>esc(P[j][0])).join(', ')}</small>`:''}<small>${num(r.t)} yards total</small></div><span class="num">${r.y?'+'+r.y:0}</span></li>`).join('')}</ul>
+<section class="best"><h2>Deepest answers out of ${num(A.length)}</h2><table>${A.slice(0,4).map(o=>`<tr><td>${link(o.i)}</td><td>${statOf(qi,o.i)}</td></tr>`).join('')}<tr><td>Most obvious: ${link(A.at(-1).i)}</td><td>${statOf(qi,A.at(-1).i)}</td></tr></table></section>
+<div class="bar">${isHost()?`<button id="nxt" style="width:100%">${last?'See final score':'Next round'}${solo?'':' (<span id="nx">20</span>)'}</button>`:`<p style="color:#fff"><b>${last?'Final score':'Next round'} in <span id="nx">20</span></b></p>`}</div>`;
+  if($('#nxt'))$('#nxt').onclick=next;
+}
+function drawEnd(){
+  const v='end'+G.gid+isHost();if(view===v)return;view=v;scrollTo(0,0);const o=order(),tie=o.length>1&&o[0].t===o[1].t;
+  app.innerHTML=top_('Final score')+`<h2 class="podium">${solo?`${num(o[0].t)} of ${num(G.qs.length*100)} yards`:tie?`Tie at ${num(o[0].t)} yards`:`${esc(o[0].n)} wins`}</h2>
+<ul class="res">${o.map(p=>{const b=G.res.map((r,n)=>({n,i:r[p.k]?.[0]??-1,y:r[p.k]?.[1]||0})).sort((a,b)=>b.y-a.y)[0];return `<li class="${p.t===o[0].t&&!solo?'win':''}">${hel(p.c)}<div><b>${esc(p.n)}</b><small>${b&&b.y?`Best pull: ${link(b.i)}, +${b.y}`:'No gains'}</small></div><span class="num">${num(p.t)}</span></li>`}).join('')}</ul>
+<section class="best"><h2>Round by round</h2><table>${G.qs.map((qi,r)=>`<tr><td>${esc(Q[qi].q)}<br>${G.pl.map((p,k)=>{const x=G.res[r]?.[k];return (solo?'':esc(p.n)+': ')+(x&&x[0]>=0?link(x[0])+' +'+x[1]:'no gain')}).join('<br>')}</td></tr>`).join('')}</table></section>
+<div class="bar">${isHost()?`<button id="again" style="width:100%">${solo?'Play again':'Back to lobby'}</button>`:'<p style="color:#fff"><b>The host can start a rematch.</b></p>'}</div>`;
+  if($('#again'))$('#again').onclick=()=>{if(solo)kickoff();else{G.ph='lobby';G.t0=Date.now();push()}};
+}
+
+/* ---------- boot ---------- */
+async function get(f){const r=await fetch(f);if(!r.ok)throw Error(f);return r.json()}
+async function boot(){
+  try{[P,Q]=await Promise.all([get('players.json'),get('questions.json')])}catch(e){$('#load').textContent='The player list did not load. Reload the page to try again.';return}
+  K=P.map(p=>norm(p[0]));
+  let s=null;try{s=JSON.parse(SS('db_game'))}catch(e){}
+  if(s&&s.solo&&valid(s.G)){solo=true;G=s.G;my={id:pid,n:name,a:s.a};changed()}else home();
+  room=net;const inv=(new URLSearchParams(location.search).get('code')||'').toUpperCase();if(inv&&/^[A-Z]{5}$/.test(inv)&&view==='home')$('#code').value=inv;
+  if(s&&!s.solo&&s.code&&view==='home'&&(!inv||inv===s.code)){const g=valid(s.G)?s.G:null;my.a=s.a;enter(s.code,g&&g.h===pid?g:null)}
+}
+boot();
+}
+</script></body></html>
