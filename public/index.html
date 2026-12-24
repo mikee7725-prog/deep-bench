@@ -328,7 +328,7 @@ function pickQs(){
   Q.forEach((q,k)=>{if(fit(q))all.push(k)});
   // a random draw, tilted so about half the questions are the general team ones and about one in seven is a single team's single season
   const cnt=t=>all.reduce((s,k)=>s+(Q[k].k===t),0),dk=cnt('dk'),ty=cnt('ty'),rest=all.length-dk-ty,w=k=>!dk||!rest?1:Q[k].k==='dk'?.5/dk:Q[k].k==='ty'?.15/ty:.35/rest;
-  const luck=new Map(all.map(k=>[k,-Math.log(1-Math.random())/w(k)]));all.sort((a,b)=>luck.get(a)-luck.get(b));
+  const luck=new Map(all.map(k=>[k,-Math.log(1-Math.random())/w(k)*(Q[k].u==='forced fumbles'?6:1)])) /* forced fumbles come up a sixth as often */;all.sort((a,b)=>luck.get(a)-luck.get(b));
   const squad=k=>Q[k].k==='ty'||Q[k].k==='dk'?Q[k].q.match(/(?:for|with|against) the (?:\d{4} )?(Washington team|[A-Z0-9]\w+)/)?.[1].replace('Washington team','Commanders'):null;
   const clash=k=>{const a=ans(k).m;return out.some((o,x)=>{if(squad(k)&&squad(k)===squad(o))return true;let c=0;const[s,l]=a.size<sets[x].size?[a,sets[x]]:[sets[x],a];for(const i of s.keys())if(l.has(i))c++;return c>s.size*.25})};
   for(const pass of[0,1,2])for(const k of all){if(out.length>=n)break;if(out.includes(k)||(pass<2&&G.set.m!=='leg'&&seen.has(qh(k)))||(!pass&&clash(k)))continue;out.push(k);sets.push(ans(k).m)}
