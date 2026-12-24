@@ -156,6 +156,13 @@ label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
 .std li.rdy .ck{display:block}
 .go2{display:flex;gap:10px}.go2 #rdyn{flex:1 1 auto}.go2 #rdyn[aria-pressed=true]{background:#0b7a34;color:#fff}.go2 #nxt,.go2 #go{flex:none}
 .bar .st{color:#fff;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;gap:10px}
+/* awards */
+.aw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}
+.aw li{background:#fff;border-radius:10px;padding:12px;animation:aw .45s cubic-bezier(.2,.8,.3,1) both}
+.aw h3{font-size:26px;color:var(--deep);margin:6px 0 2px}.aw b{display:block;line-height:1.25;overflow-wrap:anywhere}.aw small{display:block;font-size:14px;line-height:1.35;color:#3d5546;margin-top:3px;overflow-wrap:anywhere}.aw a{color:var(--deep);font-weight:700}
+.aw .fs{display:flex;gap:4px;flex-wrap:wrap}.aw .hel{width:42px}
+@keyframes aw{from{opacity:0;transform:translateY(14px) scale(.94)}}
+@media(min-width:620px){.aw{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <script>
 {
@@ -328,7 +335,7 @@ function kickoff(){G.qs=pickQs();G.gid=rid(5);G.r=0;G.res=[];G.ph='q';G.t0=Date.
 function next(){if(!isHost()||G.ph!=='r')return;G.res[G.r].forEach(x=>{x[2]=[]});/* wrong guesses only show between rounds */if(G.r+1>=G.qs.length)G.ph='end';else{G.r++;G.ph='q'}G.t0=Date.now();push()}
 const rk=()=>G.gid+':'+G.r;
 const reply=id=>{const a=id===pid?my.a:live().find(p=>p.presence.id===id&&p.presence.a?.k===rk())?.presence.a;return a&&a.k===rk()?a:null};
-function reveal(){G.res[G.r]=G.pl.map(p=>{const a=reply(p.id),i=a&&Number.isInteger(a.i)&&P[a.i]?a.i:-1;const x=(p.id===pid?my.x:live().find(z=>z.presence.id===p.id&&z.presence.x?.k===rk())?.presence.x);return[i,yards(G.qs[G.r],i),x&&x.k===rk()&&Array.isArray(x.l)?x.l.filter(j=>Number.isInteger(j)&&P[j]).slice(0,5):[],here(p.id)||a?0:1]});G.ph='r';G.t0=Date.now();push()}
+function reveal(){G.res[G.r]=G.pl.map(p=>{const a=reply(p.id),i=a&&Number.isInteger(a.i)&&P[a.i]?a.i:-1;const x=(p.id===pid?my.x:live().find(z=>z.presence.id===p.id&&z.presence.x?.k===rk())?.presence.x);return[i,yards(G.qs[G.r],i),x&&x.k===rk()&&Array.isArray(x.l)?x.l.filter(j=>Number.isInteger(j)&&P[j]).slice(0,5):[],here(p.id)||a?0:1]}).map((e,k)=>{const a=reply(G.pl[k].id);return[...e,e[2].length,e[0]>=0?0:a?1:2,a&&Number.isFinite(a.t)?Math.min(G.set.s,Math.max(0,a.t)):null]});G.ph='r';G.t0=Date.now();push()}
 function tick(){
   if(!G){if(lobby&&view==='wait'&&Date.now()-joinedAt>7000)leave('No open lobby uses that code. Check it with the host.');return}
   const now=Date.now(),el=now-start;
@@ -442,7 +449,7 @@ function guess(i){
     if(tries<=0)lock(-1);
     else{$('#guess').value='';hits=[];list();$('#guess').focus();const sy=+(Q[G.qs[G.r]].q.match(/since (\d{4})/)?.[1]||0);$('#msg').textContent=`${P[i][0]} doesn't fit.${P[i][2]<sy&&!Q[G.qs[G.r]].c.startsWith('leg')?` Only stats since ${sy} count.`:''} ${tries} ${tries===1?'try':'tries'} left.`}}
 }
-function lock(i){say({a:{k:rk(),i}});save();patch();tick()}
+function lock(i){say({a:{k:rk(),i,t:Math.round((Date.now()-start)/100)/10}});save();patch();tick()}
 function patch(){
   if(G&&G.ph==='lobby'&&view==='lobby'){patchLobby();return}
   if(!G||view!=='q'+rk()+(G.pl.length>1)||G.ph!=='q')return;
@@ -516,10 +523,40 @@ ${multi?`<div class="bar"><p class="st"><span>${last?'Final score':'Next questio
   if($('#nxt'))$('#nxt').onclick=next;
   if(multi){$('#rdyn').onclick=()=>{say({nx:nextUp(pid)?null:rk()});patchNext();tick()};patchNext();playBoard(v)}
 }
+/* ---------- awards ----------
+   each round's result is [answer, yards, wrong names, away, how many wrong, 1 out of tries / 2 out of time, seconds taken] */
+function awards(){
+  const N=G.qs.length,all=G.pl.map((_,k)=>k),out=[],pl=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`;
+  const S=all.map(k=>{const s={ok:0,y:0,miss:0,time:0,outs:0,sec:0,ts:0,best:null,buzz:null,clean:true,n:0};
+    G.res.forEach((r,n)=>{const x=r[k];if(!x)return;const[i,y,,away,m=0,why=0,t]=x;if(!away)s.n++;s.miss+=m;if(m)s.clean=false;
+      if(i<0){s.clean=false;if(!away){if(why===2)s.time++;if(why===1)s.outs++}return}
+      s.ok++;s.y+=y;const pool=ans(G.qs[n]).l.length;
+      if(!s.best||y>s.best.y||(y===s.best.y&&pool>s.best.pool))s.best={y,pool,i,n};
+      if(typeof t==='number'){s.sec+=t;s.ts++;const left=G.set.s-t;if(!s.buzz||left<s.buzz)s.buzz=left}});return s});
+  // whoever has the highest score wins it, ties share, and nobody gets it if the whole lobby is level
+  const give=(t,score,min,d)=>{const v=all.map(k=>score(S[k],k)),top=Math.max(...v);if(!(top>=min))return;const w=all.filter(k=>v[k]===top);if(w.length<all.length)out.push({t,w,d:d(S[w[0]],top,w)})};
+  const st=Array.from({length:N},(_,n)=>standing(n+1)),end=st[N-1];
+  give('Best Pull',s=>s.best?s.best.y*1000+s.best.pool:-1,20000,(s,_,w)=>w.length>1?`+${s.best.y} on a question with ${s.best.pool} answers`:`${link(s.best.i)} for +${s.best.y}, out of ${s.best.pool} answers`);
+  give('Mr. Basic',s=>s.ok>=2?1000-s.y/s.ok:-1,940,s=>`Went with the obvious names, just ${Math.round(s.y/s.ok)} yards per right answer`);
+  give('Mr. IDK',s=>s.time,1,s=>`Ran out of time on ${pl(s.time,'question')}`);
+  give('Strikeout King',s=>s.outs,1,s=>`Burned every try on ${pl(s.outs,'question')}`);
+  give('Just Saying Names',s=>s.miss,2,s=>`${pl(s.miss,'wrong guess').replace('guesss','guesses')}`);
+  give('Quick Draw',s=>s.ts>=Math.max(2,N/2)?1000-Math.round(s.sec/s.ts*10)/10:-1,1,(_,v)=>`Right answers in ${(1000-v).toFixed(1)} seconds on average`);
+  give('Buzzer Beater',s=>s.buzz!==null&&s.buzz<=3?100-Math.round(s.buzz*10)/10:-1,1,(_,v)=>`Got one in with ${(100-v).toFixed(1)} seconds left`);
+  give('Sure Hands',s=>s.clean&&s.n===N?1:0,1,()=>'Never missed a guess all game');
+  give('Comeback Kid',(_,k)=>Math.max(0,...st.slice(0,-1).map(x=>x.rank(k)-end.rank(k))),2,(_,v,w)=>w.length>1?`Climbed ${v} spots`:`Climbed ${v} spots to finish ${['1st','2nd','3rd'][end.rank(w[0])-1]||end.rank(w[0])+'th'}`);
+  give('Blew It',(_,k)=>end.rank(k)===1?0:st.slice(0,-1).filter(x=>x.rank(k)===1&&x.t[k]>0).length,Math.min(2,N-1),(_,v)=>`Was in first after ${pl(v,'round')} and lost`);
+  let same=null;for(const a of all)for(const b of all)if(b>a){const c=G.res.filter(r=>r[a]&&r[b]&&r[a][0]>=0&&r[a][0]===r[b][0]).length;if(c>=2&&(!same||c>same.c))same={c,w:[a,b]}}
+  if(same&&all.length>2)out.push({t:'Same Brain',w:same.w,d:`Gave the same answer ${same.c} times`});
+  const left=all.filter(k=>!out.some(a=>a.w.includes(k)));if(left.length&&out.length)out.push({t:'Participation Trophy',w:left,d:'Showed up and played'});
+  return out}
+const names=w=>{const n=w.map(k=>esc(G.pl[k].n));return n.length<2?n[0]:n.slice(0,-1).join(', ')+' and '+n.at(-1)};
+const awardsHTML=()=>{const a=awards();return a.length?`<h2 style="color:#fff;font-size:30px;margin:20px 0 8px">Awards</h2><ul class="aw">${a.map((x,n)=>`<li style="animation-delay:${(.3+n*.18).toFixed(2)}s"><div class="fs">${x.w.map(k=>hel(G.pl[k].c,G.pl[k].ic)).join('')}</div><h3>${x.t}</h3><b>${names(x.w)}</b><small>${x.d}</small></li>`).join('')}</ul>`:''};
 function drawEnd(){
   const v='end'+G.gid+isHost();if(view===v)return;view=v;scrollTo(0,0);const o=order(),tie=o.length>1&&o[0].t===o[1].t;
   app.innerHTML=top_('Final score')+`<h2 class="podium">${solo?`${num(o[0].t)} of ${num(G.qs.length*100)} yards`:tie?`Tie at ${num(o[0].t)} yards`:`${esc(o[0].n)} wins`}</h2>
-<ul class="res">${o.map(p=>{const b=G.res.map((r,n)=>({n,i:r[p.k]?.[0]??-1,y:r[p.k]?.[1]||0})).sort((a,b)=>b.y-a.y)[0];return `<li class="${p.t===o[0].t&&!solo?'win':''}">${hel(p.c,p.ic)}<div><b>${esc(p.n)}</b><small>${b&&b.y?`Best pull: ${link(b.i)}, +${b.y}`:'No gains'}</small></div><span class="num">${num(p.t)}</span></li>`}).join('')}</ul>
+<ul class="res">${o.map(p=>{const b=G.res.map((r,n)=>({n,i:r[p.k]?.[0]??-1,y:r[p.k]?.[1]||0})).sort((a,b)=>b.y-a.y||ans(G.qs[b.n]).l.length-ans(G.qs[a.n]).l.length)[0];return `<li class="${p.t===o[0].t&&!solo?'win':''}">${hel(p.c,p.ic)}<div><b>${esc(p.n)}</b><small>${b&&b.y?`Best pull: ${link(b.i)}, +${b.y}`:'No gains'}</small></div><span class="num">${num(p.t)}</span></li>`}).join('')}</ul>
+${G.pl.length>1?awardsHTML():''}
 ${!solo&&okCrew(G.crew)?`<h2 style="color:#fff;font-size:30px;margin:20px 0 8px">${esc(cname(G.crew.name))} leaderboard</h2><div id="lbend"></div>`:''}
 <section class="best"><h2>Round by round</h2><table>${G.qs.map((qi,r)=>`<tr><td>${esc(Q[qi].q)}<br>${G.pl.map((p,k)=>{const x=G.res[r]?.[k];return (solo?'':esc(p.n)+': ')+(x&&x[0]>=0?link(x[0])+' +'+x[1]:'no gain')}).join('<br>')}</td></tr>`).join('')}</table></section>
 <div class="bar">${isHost()?`<button id="again" style="width:100%">${solo?'Play again':'Back to lobby'}</button>`:'<p style="color:#fff"><b>The host can start a rematch.</b></p>'}</div>`;
