@@ -1,7 +1,7 @@
 // Deep Bench: serves the game and relays live lobbies. No dependencies, no database, no accounts.
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
-const MAX_PER_ROOM = 12, MAX_CONNECTIONS = 1000, MAX_BODY = 6000;
+const MAX_PER_ROOM = 20, MAX_CONNECTIONS = 1000, MAX_BODY = 20000;
 
 const TYPES = { html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8' };
 const files = {};
@@ -31,7 +31,7 @@ const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const text = (s, n) => String(s).replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, n);
 function cleanGame(g) {
   if (!g || typeof g.id !== 'string' || !/^[a-z0-9]{5}$/.test(g.id) || !Number.isFinite(g.t) || g.t < 1.79e12 || g.t > Date.now() + 864e5) return null;
-  if (!Array.isArray(g.p) || g.p.length < 2 || g.p.length > 6) return null;
+  if (!Array.isArray(g.p) || g.p.length < 2 || g.p.length > 10) return null;
   const p = [];
   for (const x of g.p) {
     if (!Array.isArray(x) || typeof x[0] !== 'string' || !text(x[0], 16)) return null;
