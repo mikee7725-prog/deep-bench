@@ -181,7 +181,7 @@ const live=()=>solo?[{presence:{id:pid,n:name,...my}}]:peers.filter(p=>p.presenc
 const here=id=>id===pid||live().some(p=>p.presence.id===id);
 const isHost=()=>G&&G.h===pid;
 function say(o){Object.assign(my,o);if(lobby)lobby.presence(o).catch(()=>{})}
-function save(){SS('db_game6',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
+function save(){SS('db_game7',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
 function push(){G.v++;save();if(!solo)say({g:G});changed()}
 function valid(g){return g&&typeof g==='object'&&Array.isArray(g.pl)&&g.pl.length<=MAX&&g.pl.every(p=>p&&typeof p.id==='string'&&typeof p.n==='string')&&Array.isArray(g.qs)&&g.qs.every(q=>Q[q])&&Array.isArray(g.res)&&g.res.every(Array.isArray)&&g.set&&['lobby','q','r','end'].includes(g.ph)&&(g.ph==='lobby'||g.r<g.qs.length)}
 function onPeers(list){
@@ -207,7 +207,7 @@ async function enter(c,host){
   if(!room){homeErr='Live lobbies are not available right now.';view='';home();return}
   code=c;solo=false;homeErr='';
   app.innerHTML='<div class="top"><h1>Finding lobby '+esc(c)+'…</h1></div>';view='wait';
-  try{lobby=await room.join('deepbench6-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
+  try{lobby=await room.join('deepbench7-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
   joinedAt=Date.now();
   my={id:pid,n:name,g:null,a:my.a||null};lobby.presence(my).catch(()=>{});
   drop=[lobby.onPeers(ch=>onPeers(ch.peers),()=>leave('The connection to the lobby was lost.'))];
@@ -273,7 +273,7 @@ ${['#f4f6f5','#f4f6f5','#f4f6f5','#f4f6f5','#f4f6f5','#ff6b1a'].map((c,k)=>`<use
 <p class="err" id="err" role="alert">${esc(homeErr)}</p>
 <div class="row"><button id="host">Host a private lobby</button><button id="solo" class="alt">Play solo</button></div>
 <div class="or"><input id="code" maxlength="5" aria-label="Lobby code" placeholder="Have a lobby code?" autocapitalize="characters" autocomplete="off"><button id="join" class="alt">Join</button></div><button id="lb" class="alt" style="width:100%;margin-top:12px">Leaderboard</button></section>
-<section class="steps"><h2>How yards work</h2><ul><li>Every player who fits is ranked by the stat in the prompt. The lowest gains 100 yards and the highest gains 5. When only a few players fit, every right answer scores well.</li><li>Tied stats go to the player with fewer career games. In All-time questions, ties score the same.</li><li>If you did it in several seasons, his best one counts, so a star never sneaks through as a deep cut.</li><li>A wrong name costs a try. Run out of tries or time and you gain nothing.</li><li>Lobby games count toward your crew's leaderboard, ranked by average yards per question.</li><li>Lobbies hold up to six people. If the host drops, someone else takes over.</li></ul></section>
+<section class="steps"><h2>How yards work</h2><ul><li>Every player who fits is ranked by the stat in the prompt. The lowest gains 100 yards and the highest gains 5.</li><li>Tied stats go to the player with fewer career games. In All-time questions, ties score the same.</li><li>If you did it in several seasons, his best one counts, so a star never sneaks through as a deep cut.</li><li>A wrong name costs a try. Run out of tries or time and you gain nothing.</li><li>Lobby games count toward your crew's leaderboard, ranked by average yards per question.</li><li>Lobbies hold up to six people. If the host drops, someone else takes over.</li></ul></section>
 <p class="fine">Regular season stats, 2000 through week 15 of 2026, from <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a>. Questions that start with “All-time” go back as far as 1932 and use <a href="https://en.wikipedia.org/wiki/Category:National_Football_League_lists" target="_blank" rel="noopener">Wikipedia’s NFL leader lists</a>, adapted under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Team totals include earlier cities and names. Every answer links to its Pro Football Reference page so you can check it; some older yardage totals differ by a few yards there. Sacks, forced fumbles and defensive touchdowns count from 2010 on, when the data is exact. Not affiliated with the NFL, Krillion or Pro Football Reference.</p>`.replace('If you did it in several seasons, his best one counts','If he did it in several seasons, his best one counts');
   homeErr='';
   const ok=()=>{name=clean($('#user').value);if(!name){$('#err').textContent='Pick a username first.';$('#user').focus();return false}LS('db_name',name);return true};
@@ -371,7 +371,7 @@ async function boot(){
   try{[P,Q]=await Promise.all([get('players.json'),get('questions.json')])}catch(e){$('#load').textContent='The player list did not load. Reload the page to try again.';return}
   const cw=new URLSearchParams(location.search).get('crew');if(cw&&/^[a-z0-9]{12}$/.test(cw)&&!crews.some(c=>c.id===cw))useCrew({id:cw,name:'Our crew'});else if(cw)useCrew(crews.find(c=>c.id===cw));
   K=P.map(p=>[p[0],...(p[5]||'').split('|')].filter(Boolean).map(norm));
-  let s=null;try{s=JSON.parse(SS('db_game6'))}catch(e){}
+  let s=null;try{s=JSON.parse(SS('db_game7'))}catch(e){}
   if(s&&s.solo&&valid(s.G)){solo=true;G=s.G;my={id:pid,n:name,a:s.a};changed()}else home();
   room=net;const inv=(new URLSearchParams(location.search).get('code')||'').toUpperCase();if(inv&&/^[A-Z]{5}$/.test(inv)&&view==='home')$('#code').value=inv;if(cw&&crews.length&&view==='home')openBoard();else if(crews[0])sync(crews[0].id);
   if(s&&!s.solo&&s.code&&view==='home'&&(!inv||inv===s.code)){const g=valid(s.G)?s.G:null;my.a=s.a;enter(s.code,g&&g.h===pid?g:null)}
