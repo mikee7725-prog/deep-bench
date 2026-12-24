@@ -86,6 +86,10 @@ http.createServer((req, res) => {
     });
     return;
   }
+  if (url.pathname === '/status') { // how many people are in lobbies, so updates can wait for a quiet moment
+    res.writeHead(200, { 'content-type': TYPES.json, 'cache-control': 'no-store' }).end(JSON.stringify({ lobbies: rooms.size, players: byKey.size }));
+    return;
+  }
   if (url.pathname === '/lb' && req.method === 'GET') {
     const id = url.searchParams.get('crew') || '';
     if (!/^[a-z0-9]{12}$/.test(id)) { res.writeHead(400).end(); return; }

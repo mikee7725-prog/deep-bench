@@ -58,7 +58,8 @@ label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
 .clock{height:14px;border-radius:7px;background:var(--deep);overflow:hidden}.clock i{display:block;height:100%;width:100%;background:var(--pylon);transform-origin:left}
 .q{color:#fff;font-size:clamp(34px,8.4vw,54px);margin:16px 0 6px;text-wrap:balance}
 .hint{color:#eaf6ec;margin-bottom:14px}
-.find{position:relative}.find ul{list-style:none;margin:8px 0 0;padding:0;background:#fff;border-radius:10px;overflow:hidden}
+.find{position:relative}.find ul{list-style:none;margin:8px 0 0;padding:0;background:#fff;border-radius:10px;max-height:min(274px,46vh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#cnt{color:#fff;font-size:14px;margin-top:6px}#cnt:empty{display:none}
 .find li button{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;background:none;border-radius:0;color:var(--ink);border-bottom:1px solid var(--line);font-weight:600}
 .find li button:hover,.find li button.on{background:var(--pale)}
 .find li span{font-weight:400;font-size:14px;color:#47604f;flex:none}
@@ -313,18 +314,20 @@ function drawQ(){
   const v='q'+rk();if(view===v){patch();return}view=v;const q=Q[G.qs[G.r]];saw(G.qs[G.r]);
   let t=null;try{t=JSON.parse(SS('db_tried'))}catch(e){}tried=t&&t.k===rk()?t.l:[];tries=G.set.t-tried.length;hits=[];
   app.innerHTML=top_(`Round ${G.r+1} of ${G.qs.length}`)+`<div class="clock"><i id="bar"></i></div><h2 class="q">${esc(q.q)}</h2><p class="hint">${q.a.length===3?'Only one player did it.':`Fewest ${esc(q.u)} wins.`} <b id="sec"></b></p>
-<div class="find" id="find"><input id="guess" aria-label="Player name" placeholder="Type a player's name" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words"><ul id="hits"></ul></div><p class="msg" id="msg" role="status"></p><div class="strip" id="strip"></div>`;
+<div class="find" id="find"><input id="guess" aria-label="Player name" placeholder="Type a player's name" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words"><ul id="hits"></ul><p id="cnt" role="status"></p></div><p class="msg" id="msg" role="status"></p><div class="strip" id="strip"></div>`;
   const g=$('#guess');
+  $('#hits').onclick=e=>{const b=e.target.closest('button');if(b)guess(+b.dataset.i)};
   g.oninput=()=>{const s=norm(g.value);hits=[];cur=0;
-    if(s.length>=3){const w=s.split(' '),A=[],B=[];for(let i=0;i<K.length;i++){if(K[i].some(k=>k.startsWith(s)))A.push(i);else if(K[i].some(k=>w.every(x=>(' '+k).includes(' '+x))))B.push(i);if(A.length>40)break}
-      hits=[...A,...B].filter(i=>!tried.includes(i)).slice(0,6)}
+    if(s.length>=3){const w=s.split(' '),A=[],B=[];for(let i=0;i<K.length;i++){if(K[i].some(k=>k.startsWith(s)))A.push(i);else if(K[i].some(k=>w.every(x=>(' '+k).includes(' '+x))))B.push(i)}
+      const az=(a,b)=>K[a][0]<K[b][0]?-1:K[a][0]>K[b][0]?1:P[b][3]-P[a][3];
+      hits=[...A.sort(az),...B.sort(az)].filter(i=>!tried.includes(i))}
     list(s)};
-  g.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cur=(cur+(e.key==='ArrowDown'?1:-1)+hits.length)%(hits.length||1);list()}else if(e.key==='Enter'&&hits.length){e.preventDefault();guess(hits[cur])}};
+  g.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!hits.length)return;const b=$('#hits').querySelectorAll('button');b[cur]?.classList.remove('on');cur=(cur+(e.key==='ArrowDown'?1:-1)+hits.length)%hits.length;b[cur].classList.add('on');b[cur].scrollIntoView({block:'nearest'})}else if(e.key==='Enter'&&hits.length){e.preventDefault();guess(hits[cur])}};
   if(!reply(pid))g.focus({preventScroll:true});
   patch();clock();
 }
 function list(s){$('#hits').innerHTML=hits.map((i,k)=>`<li><button data-i="${i}" class="${k===cur?'on':''}">${esc(P[i][0])}<span>${esc(P[i][1])}${P[i][2]?` ${P[i][2]}–${P[i][3]}`:', before 1980'}</span></button></li>`).join('')||(s&&s.length>=3?'<li style="padding:12px">No player by that name in the data.</li>':'');
-  $('#hits').querySelectorAll('button').forEach(b=>b.onclick=()=>guess(+b.dataset.i))}
+  $('#hits').scrollTop=0;$('#cnt').textContent=hits.length>5?`${num(hits.length)} players match. Scroll for more, or keep typing.`:''}
 function guess(i){
   if(G?.ph!=='q'||reply(pid)||Date.now()-start>G.set.s*1000)return;
   const good=ans(G.qs[G.r]).m.has(i);
