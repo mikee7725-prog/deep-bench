@@ -151,6 +151,11 @@ label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
 .seat.rdy{box-shadow:0 0 0 3px #0b7a34}.seat.rdy .rd{display:block}
 #rdy{width:100%;margin-bottom:10px}#rdy[aria-pressed=true]{background:#0b7a34;color:#fff}
 #rdn{font-weight:600;margin:-2px 0 0}
+/* ready for the next question */
+.std .ck{display:none;position:absolute;left:82px;top:calc(50% + 5px);width:19px;height:19px;border-radius:50%;background:#0b7a34;color:#fff;font:700 13px/19px Saira,system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.std li.rdy .ck{display:block}
+.go2{display:flex;gap:10px}.go2 #rdyn{flex:1 1 auto}.go2 #rdyn[aria-pressed=true]{background:#0b7a34;color:#fff}.go2 #nxt{flex:none}
+.bar .st{color:#fff;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;gap:10px}
 </style>
 <script>
 {
@@ -336,7 +341,7 @@ function tick(){
       if(G.ph==='lobby')G.pl=G.pl.filter(p=>{if(here(p.id)){delete goneAt[p.id];return true}goneAt[p.id]??=now;if(now-goneAt[p.id]>8000){delete goneAt[p.id];ch=true;return false}return true});
       if(ch)push()}
     if(G.ph==='q'&&(el>G.set.s*1000+1200||G.pl.every(p=>!here(p.id)||reply(p.id))))reveal();
-    else if(G.ph==='r'&&!solo&&el>pause())next();
+    else if(G.ph==='r'&&!solo&&(el>pause()||(G.pl.length>1&&waitOn().every(p=>nextUp(p.id)))))next();
   }else if(!solo){
     if(here(G.h))hostGone=0;else{hostGone||=now;
       if(now-hostGone>6000&&G.pl.find(p=>p.id!==G.h&&here(p.id))?.id===pid){hostGone=0;G.h=pid;G.ep++;G.t0=now-el;push();patch()}}
@@ -446,6 +451,7 @@ function patch(){
   if($('#strip')){const st=standing(G.r);$('#strip').innerHTML=st.o.map(k=>{const p=G.pl[k],on=here(p.id),inn=!!reply(p.id);return`<li class="${p.id===pid?'me ':''}${inn?'in':on?'':'away'}" aria-label="${esc(p.n)}, ${st.t[k]} yards, ${inn?'answered':on?'thinking':'away'}">${hel(p.c,p.ic)}<div><b>${esc(p.n)}</b><span class="num">${num(st.t[k])}${inn?'<i>✓</i>':''}</span></div></li>`}).join('')}
 }
 function clock(){
+  patchNext();
   if(!G)return;const left=Math.max(0,G.set.s*1000-(Date.now()-start));
   if(G.ph==='q'&&$('#bar')){$('#bar').style.transform=`scaleX(${left/G.set.s/1000})`;$('#sec').textContent=Math.ceil(left/1000)+' seconds left.';
     if(!left&&!reply(pid)&&!$('#find').hidden){$('#find').hidden=true;$('#msg').textContent='Time ran out. No gain this round.'}}
@@ -470,7 +476,7 @@ function boardLive(qi,R){
   const now=standing(G.r+1),was=G.r?standing(G.r):null,mx=Math.max(1,...now.t),best=Math.max(...R.map(x=>x?.[1]||0)),last=G.r+1>=G.qs.length;
   return`<h2 class="head" id="head">${esc(headline(was,now,last))}</h2><p class="sub"><span>${last?'Final standings':'Standings'}</span><span>Total yards</span></p>
 <ol class="std" id="std">${now.o.map(k=>{const p=G.pl[k],x=R[k]||[],i=x[0]??-1,y=x[1]||0,rk_=now.rank(k),d=was?was.rank(k)-rk_:0;
-  return`<li data-k="${k}" class="${rk_===1&&now.t[k]?'first':''}"><div class="pos"><span class="num">${rk_}</span>${was?`<span class="mv ${d>0?'up':d<0?'dn':''}" aria-label="${d>0?`Up ${d}`:d<0?`Down ${-d}`:'No change'}">${d>0?'▲ '+d:d<0?'▼ '+-d:'–'}</span>`:''}</div>${hel(p.c,p.ic)}<div><span class="nm">${esc(p.n)}${p.id===pid?' (you)':''}</span>${i<0?'<small>No answer that fits</small>':`<small>${link(i)}, ${statOf(qi,i)}</small>`}${x[2]?.length?`<small>Missed with ${x[2].map(j=>esc(P[j][0])).join(', ')}</small>`:''}</div><div class="pts"><span class="num tot">${num(now.t[k])}</span><span class="gain${y&&y===best?' top':''}">+${y}</span></div><div class="prog"><i style="transform:scaleX(${now.t[k]/mx})"></i></div></li>`}).join('')}</ol>`}
+  return`<li data-k="${k}" class="${rk_===1&&now.t[k]?'first':''}"><div class="pos"><span class="num">${rk_}</span>${was?`<span class="mv ${d>0?'up':d<0?'dn':''}" aria-label="${d>0?`Up ${d}`:d<0?`Down ${-d}`:'No change'}">${d>0?'▲ '+d:d<0?'▼ '+-d:'–'}</span>`:''}</div>${hel(p.c,p.ic)}<div><span class="nm">${esc(p.n)}${p.id===pid?' (you)':''}</span>${i<0?'<small>No answer that fits</small>':`<small>${link(i)}, ${statOf(qi,i)}</small>`}${x[2]?.length?`<small>Missed with ${x[2].map(j=>esc(P[j][0])).join(', ')}</small>`:''}</div><div class="pts"><span class="num tot">${num(now.t[k])}</span><span class="gain${y&&y===best?' top':''}">+${y}</span></div><b class="ck" aria-label="Ready">✓</b><div class="prog"><i style="transform:scaleX(${now.t[k]/mx})"></i></div></li>`}).join('')}</ol>`}
 // plays once per round: old order, yards land, totals climb, then everyone slides to the new spot
 function playBoard(v){
   const box=$('#std');if(!box||played===rk())return;played=rk();
@@ -492,6 +498,11 @@ function playBoard(v){
 const h=$('#head'),say_=h.textContent;h.style.minHeight=h.offsetHeight+'px';h.textContent=`Adding up round ${G.r+1}…`;
   setTimeout(()=>{if(!ok())return;h.textContent=say_;h.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:400,easing:'ease-out'})},SLIDE+RUN-150);
 }
+const nextUp=id=>(id===pid?my.nx:live().find(p=>p.presence.id===id)?.presence.nx)===rk();
+const waitOn=()=>G.pl.filter(p=>here(p.id)); // anyone who has dropped out doesn't hold things up
+function patchNext(){const b=$('#rdyn');if(!b||G?.ph!=='r')return;const w=waitOn(),n=w.filter(p=>nextUp(p.id)).length,m=nextUp(pid);
+  const t=m?'You’re ready':'Ready',c=`${n} of ${w.length} ready`;if(b.textContent!==t)b.textContent=t;b.setAttribute('aria-pressed',m);if($('#rdc').textContent!==c)$('#rdc').textContent=c;
+  document.querySelectorAll('#std li').forEach(l=>l.classList.toggle('rdy',nextUp(G.pl[l.dataset.k]?.id)))}
 function drawR(){
   const v='r'+rk()+isHost()+G.pl.length;if(view===v)return;view=v;scrollTo(0,0);
   const qi=G.qs[G.r],q=Q[qi],A=ans(qi).l,R=G.res[G.r],rows=G.pl.map((p,k)=>({...p,i:R[k]?.[0]??-1,y:R[k]?.[1]||0,x:R[k]?.[2]||[],t:total(k)})),mx=Math.max(...rows.map(r=>r.y));
@@ -501,9 +512,9 @@ function drawR(){
 <div class="field${rows.length>6?' many':''}" aria-hidden="true">${rows.map(r=>`<div class="lane">${hel(r.c,r.ic).replace('style="',`style="left:${r.y}%;`)}</div>`).join('')}<div style="position:absolute;left:24px;right:50px;bottom:0;height:24px">${[0,20,40,60,80,100].map(n=>`<span class="yd num" style="left:${n}%">${n}</span>`).join('')}</div></div>
 <ul class="res">${rows.sort((a,b)=>b.y-a.y).map(r=>`<li class="${r.y&&r.y===mx&&!solo?'win':''}">${hel(r.c,r.ic)}<div>${solo?'':`<b>${esc(r.n)}</b> `}${r.i<0?'<small>No gain</small>':`${link(r.i)}<small>${statOf(qi,r.i)}</small>`}${r.x.length?`<small>Missed with ${r.x.map(j=>esc(P[j][0])).join(', ')}</small>`:''}<small>${num(r.t)} yards total</small></div><span class="num">${r.y?'+'+r.y:0}</span></li>`).join('')}</ul>`}
 <section class="best"><h2>${A.length===1?'The only answer':A.length<6?`All ${A.length} answers`:`Deepest answers out of ${num(A.length)}`}</h2><table>${(A.length<6?A:A.slice(0,4)).map(o=>`<tr><td>${link(o.i)}</td><td>${statOf(qi,o.i)}</td></tr>`).join('')}${A.length>=6&&A.filter(o=>o.p===100).length>4?`<tr><td>and ${A.filter(o=>o.p===100).length-4} more tied at 100</td><td></td></tr>`:''}${A.length<6?'':`<tr><td>Most obvious: ${link(A.at(-1).i)}</td><td>${statOf(qi,A.at(-1).i)}</td></tr>`}</table></section>
-<div class="bar">${isHost()?`<button id="nxt" style="width:100%">${last?'See final score':'Next round'}${solo?'':' (<span id="nx">${pause()/1000|0}</span>)'}</button>`:`<p style="color:#fff"><b>${last?'Final score':'Next round'} in <span id="nx">${pause()/1000|0}</span></b></p>`}</div>`;
+${multi?`<div class="bar"><p class="st"><span>${last?'Final score':'Next question'} in <span id="nx">${pause()/1000|0}</span></span><span id="rdc"></span></p><div class="go2"><button id="rdyn" aria-pressed="false">Ready</button>${isHost()?'<button id="nxt" class="alt">Skip the wait</button>':''}</div></div>`:`<div class="bar">${isHost()?`<button id="nxt" style="width:100%">${last?'See final score':'Next round'}${solo?'':' (<span id="nx">${pause()/1000|0}</span>)'}</button>`:`<p style="color:#fff"><b>${last?'Final score':'Next round'} in <span id="nx">${pause()/1000|0}</span></b></p>`}</div>`}`;
   if($('#nxt'))$('#nxt').onclick=next;
-  if(multi)playBoard(v);
+  if(multi){$('#rdyn').onclick=()=>{say({nx:nextUp(pid)?null:rk()});patchNext();tick()};patchNext();playBoard(v)}
 }
 function drawEnd(){
   const v='end'+G.gid+isHost();if(view===v)return;view=v;scrollTo(0,0);const o=order(),tie=o.length>1&&o[0].t===o[1].t;
