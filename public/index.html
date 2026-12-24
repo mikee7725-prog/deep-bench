@@ -132,7 +132,7 @@ const live=()=>solo?[{presence:{id:pid,n:name,...my}}]:peers.filter(p=>p.presenc
 const here=id=>id===pid||live().some(p=>p.presence.id===id);
 const isHost=()=>G&&G.h===pid;
 function say(o){Object.assign(my,o);if(lobby)lobby.presence(o).catch(()=>{})}
-function save(){SS('db_game',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
+function save(){SS('db_game2',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
 function push(){G.v++;save();if(!solo)say({g:G});changed()}
 function valid(g){return g&&typeof g==='object'&&Array.isArray(g.pl)&&g.pl.length<=MAX&&g.pl.every(p=>p&&typeof p.id==='string'&&typeof p.n==='string')&&Array.isArray(g.qs)&&g.qs.every(q=>Q[q])&&Array.isArray(g.res)&&g.res.every(Array.isArray)&&g.set&&['lobby','q','r','end'].includes(g.ph)&&(g.ph==='lobby'||g.r<g.qs.length)}
 function onPeers(list){
@@ -157,7 +157,7 @@ async function enter(c,host){
   if(!room){homeErr='Live lobbies are not available right now.';view='';home();return}
   code=c;solo=false;homeErr='';
   app.innerHTML='<div class="top"><h1>Finding lobby '+esc(c)+'…</h1></div>';view='wait';
-  try{lobby=await room.join('deepbench-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
+  try{lobby=await room.join('deepbench2-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
   joinedAt=Date.now();
   my={id:pid,n:name,g:null,a:my.a||null};lobby.presence(my).catch(()=>{});
   drop=[lobby.onPeers(ch=>onPeers(ch.peers),()=>leave('The connection to the lobby was lost.'))];
@@ -170,14 +170,14 @@ const fresh=()=>({h:pid,ep:0,v:0,gid:rid(5),ph:'lobby',pl:[{id:pid,n:name,c:0}],
 
 /* ---------- host duties ---------- */
 function pickQs(){
-  let old=[];try{old=JSON.parse(LS('db_seen')||'[]')}catch(e){}
+  let old=[];try{old=JSON.parse(LS('db_seen2')||'[]')}catch(e){}
   const seen=new Set(old),m=G.set.m,pool={};
   Q.forEach((q,k)=>{if(m==='off'&&!['off','col'].includes(q.c)||m==='def'&&q.c!=='def'||seen.has(k))return;
     (pool[q.c+(q.q.includes(' for the ')?'t':/ in \d{4}/.test(q.q)?'y':'')]??=[]).push(k)});
   const out=[];let keys=[];
   while(out.length<G.set.n){if(!keys.length)keys=Object.keys(pool).sort(()=>Math.random()-.5);
     if(!keys.length)break;const l=pool[keys.pop()];if(l.length)out.push(l.splice(Math.random()*l.length|0,1)[0]);else if(Object.values(pool).every(x=>!x.length))break}
-  LS('db_seen',JSON.stringify([...old,...out].slice(-250)));return out}
+  LS('db_seen2',JSON.stringify([...old,...out].slice(-250)));return out}
 function kickoff(){G.qs=pickQs();G.gid=rid(5);G.r=0;G.res=[];G.ph='q';G.t0=Date.now();push()}
 function next(){if(!isHost()||G.ph!=='r')return;if(G.r+1>=G.qs.length)G.ph='end';else{G.r++;G.ph='q'}G.t0=Date.now();push()}
 const rk=()=>G.gid+':'+G.r;
@@ -220,7 +220,7 @@ ${['#f4f6f5','#f4f6f5','#f4f6f5','#f4f6f5','#f4f6f5','#ff6b1a'].map((c,k)=>`<use
 <div class="row"><button id="host">Host a private lobby</button><button id="solo" class="alt">Play solo</button></div>
 <div class="or"><input id="code" maxlength="5" aria-label="Lobby code" placeholder="Have a lobby code?" autocapitalize="characters" autocomplete="off"><button id="join" class="alt">Join</button></div></section>
 <section class="steps"><h2>How yards work</h2><ul><li>Every player who fits is ranked by the stat in the prompt. The lowest gains 100 yards and the highest gains 5.</li><li>Tied stats go to the player with fewer career games.</li><li>If you did it in several seasons, his best one counts, so a star never sneaks through as a deep cut.</li><li>A wrong name costs a try. Run out of tries or time and you gain nothing.</li><li>Lobbies hold up to six people. If the host drops, someone else takes over.</li></ul></section>
-<p class="fine">Regular season stats, 1999 through week 15 of 2026, from <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a>. Team totals include earlier cities and names. Every answer links to its Pro Football Reference page so you can check it; a few older sack and yardage totals differ slightly there. Not affiliated with the NFL, Krillion or Pro Football Reference.</p>`.replace('If you did it in several seasons, his best one counts','If he did it in several seasons, his best one counts');
+<p class="fine">Regular season stats, 1999 through week 15 of 2026, from <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a>. Team totals include earlier cities and names. Every answer links to its Pro Football Reference page so you can check it; some older yardage totals differ by a few yards there. Sacks, forced fumbles and defensive touchdowns count from 2010 on, when the data is exact. Not affiliated with the NFL, Krillion or Pro Football Reference.</p>`.replace('If you did it in several seasons, his best one counts','If he did it in several seasons, his best one counts');
   homeErr='';
   const ok=()=>{name=clean($('#user').value);if(!name){$('#err').textContent='Pick a username first.';$('#user').focus();return false}LS('db_name',name);return true};
   $('#host').onclick=()=>ok()&&enter(rid(5,'ABCDEFGHJKLMNPQRSTUVWXYZ'),fresh());
@@ -257,7 +257,7 @@ function drawQ(){
 <div class="find" id="find"><input id="guess" aria-label="Player name" placeholder="Type a player's name" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words"><ul id="hits"></ul></div><p class="msg" id="msg" role="status"></p><div class="strip" id="strip"></div>`;
   const g=$('#guess');
   g.oninput=()=>{const s=norm(g.value);hits=[];cur=0;
-    if(s.length>=3){const w=s.split(' '),A=[],B=[];for(let i=0;i<K.length;i++){if(K[i].startsWith(s))A.push(i);else if(w.every(x=>(' '+K[i]).includes(' '+x)))B.push(i);if(A.length>40)break}
+    if(s.length>=3){const w=s.split(' '),A=[],B=[];for(let i=0;i<K.length;i++){if(K[i].some(k=>k.startsWith(s)))A.push(i);else if(K[i].some(k=>w.every(x=>(' '+k).includes(' '+x))))B.push(i);if(A.length>40)break}
       hits=[...A,...B].filter(i=>!tried.includes(i)).slice(0,6)}
     list(s)};
   g.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cur=(cur+(e.key==='ArrowDown'?1:-1)+hits.length)%(hits.length||1);list()}else if(e.key==='Enter'&&hits.length){e.preventDefault();guess(hits[cur])}};
@@ -272,7 +272,7 @@ function guess(i){
   if(good)lock(i);
   else{tried.push(i);tries--;SS('db_tried',JSON.stringify({k:rk(),l:tried}));say({x:{k:rk(),l:tried}});
     if(tries<=0)lock(-1);
-    else{$('#guess').value='';hits=[];list();$('#guess').focus();$('#msg').textContent=`${P[i][0]} doesn't fit. ${tries} ${tries===1?'try':'tries'} left.`}}
+    else{$('#guess').value='';hits=[];list();$('#guess').focus();const sy=+(Q[G.qs[G.r]].q.match(/since (\d{4})/)?.[1]||0);$('#msg').textContent=`${P[i][0]} doesn't fit.${P[i][2]<sy?` Only stats since ${sy} count.`:''} ${tries} ${tries===1?'try':'tries'} left.`}}
 }
 function lock(i){say({a:{k:rk(),i}});save();patch();tick()}
 function patch(){
@@ -311,8 +311,8 @@ function drawEnd(){
 async function get(f){const r=await fetch(f);if(!r.ok)throw Error(f);return r.json()}
 async function boot(){
   try{[P,Q]=await Promise.all([get('players.json'),get('questions.json')])}catch(e){$('#load').textContent='The player list did not load. Reload the page to try again.';return}
-  K=P.map(p=>norm(p[0]));
-  let s=null;try{s=JSON.parse(SS('db_game'))}catch(e){}
+  K=P.map(p=>[p[0],...(p[5]||'').split('|')].filter(Boolean).map(norm));
+  let s=null;try{s=JSON.parse(SS('db_game2'))}catch(e){}
   if(s&&s.solo&&valid(s.G)){solo=true;G=s.G;my={id:pid,n:name,a:s.a};changed()}else home();
   room=net;const inv=(new URLSearchParams(location.search).get('code')||'').toUpperCase();if(inv&&/^[A-Z]{5}$/.test(inv)&&view==='home')$('#code').value=inv;
   if(s&&!s.solo&&s.code&&view==='home'&&(!inv||inv===s.code)){const g=valid(s.G)?s.G:null;my.a=s.a;enter(s.code,g&&g.h===pid?g:null)}
