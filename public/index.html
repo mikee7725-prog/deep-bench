@@ -66,6 +66,9 @@ label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
 .strip{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
 .chip{display:flex;align-items:center;gap:6px;color:#fff;background:var(--deep);border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600}
 .chip .hel{width:26px}.chip.away{opacity:.5}.chip b{color:#ffb48a}
+.lb{list-style:none;padding:0;margin:0;display:grid;gap:8px}.lb li{background:#fff;border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;overflow-wrap:anywhere}
+.lb .num{font-size:38px}.lb .rank{font-size:30px;color:#47604f}.lb small{display:block;font-size:14px;color:#3d5546}.lb li.win{box-shadow:0 0 0 4px var(--pylon)}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:14px}.tabs button{padding:8px 6px;font-size:15px;background:var(--pale);color:var(--deep)}.tabs button[aria-pressed=true]{background:var(--deep);color:#fff}
 /* reveal */
 .field{position:relative;margin:12px -16px;background:repeating-linear-gradient(90deg,var(--turf) 0 10%,var(--turf2) 10% 20%);border-block:4px solid #fff;padding:8px 16px 26px}
 .lane{position:relative;height:42px;margin:0 34px 0 8px;border-bottom:1px dashed #ffffff66}
@@ -116,6 +119,51 @@ const net={join:c=>new Promise((ok,no)=>{
     fire()};
   es.onerror=()=>{up=false;if(opened){for(const k of[...m.keys()])if(k!==me)m.delete(k);fire()}};
 })};
+/* ---------- leaderboard ----------
+   Each group of friends has a crew. The server keeps its finished games in memory, and every player's
+   browser keeps a full copy, so whoever opens the site next restores the board after a restart. */
+const jget=(k,d)=>{try{return JSON.parse(LS(k))||d}catch(e){return d}};
+let crews=jget('db_crews',[]).filter(c=>c&&okCrew(c)),sortBy='avg',span=0,lbFrom='';const boards={};
+function okCrew(c){return c&&typeof c.id==='string'&&/^[a-z0-9]{12}$/.test(c.id)&&typeof c.name==='string'}
+const cname=s=>String(s??'').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g,'').trim().slice(0,24)||'Our crew';
+function useCrew(c){if(!okCrew(c))return;const o=crews.find(x=>x.id===c.id);crews=[{id:c.id,name:cname(c.name||o?.name)},...crews.filter(x=>x.id!==c.id)].slice(0,12);LS('db_crews',JSON.stringify(crews))}
+const newCrew=()=>{const c={id:rid(12),name:cname(`${name.slice(0,16)}'s crew`)};Object.assign(board(c.id),{name:c.name,nt:Date.now()});return c};
+const board=id=>boards[id]??=(()=>{const b=jget('db_lb_'+id,{});return{name:b.name||'',nt:b.nt||0,games:Array.isArray(b.games)?b.games:[]}})();
+const okGame=g=>g&&typeof g.id==='string'&&Number.isFinite(g.t)&&Array.isArray(g.p)&&g.p.every(p=>Array.isArray(p)&&typeof p[0]==='string'&&p.slice(1).every(Number.isFinite)&&p.length===5);
+const keep=id=>LS('db_lb_'+id,JSON.stringify(board(id)));
+function merge(id,d){const b=board(id),m=new Map(b.games.map(g=>[g.id,g]));for(const g of d.games||[])if(okGame(g)&&!m.has(g.id))m.set(g.id,g);
+  b.games=[...m.values()].sort((x,y)=>x.t-y.t).slice(-400);if(d.nt>b.nt){b.nt=d.nt;b.name=cname(d.name);const c=crews.find(x=>x.id===id);if(c){c.name=b.name;LS('db_crews',JSON.stringify(crews))}}keep(id)}
+async function sync(id){
+  try{const r=await fetch('/lb?crew='+id);if(!r.ok)throw 0;const d=await r.json(),b=board(id),has=new Set(d.games.map(g=>g.id));merge(id,d);
+    const miss=b.games.filter(g=>!has.has(g.id));
+    if(miss.length||b.nt>(d.nt||0)){const s=await fetch('/lb',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({crew:id,name:b.name,nt:b.nt,games:miss})});if(!s.ok)throw 0}
+    return true}catch(e){return false}}
+function standings(id){const T={},from=span?Date.now()-span*864e5:0;
+  for(const g of board(id).games){if(g.t<from)continue;const top=Math.max(...g.p.map(p=>p[1]));
+    for(const[n,y,c,h,q]of g.p){const o=T[n.toLowerCase()]??={n,y:0,c:0,h:0,q:0,g:0,w:0,best:0};o.n=n;o.y+=y;o.c+=c;o.h+=h;o.q+=q;o.g++;if(y===top&&top>0)o.w++;o.best=Math.max(o.best,y)}}
+  const v={avg:o=>o.y/o.q,win:o=>o.w,yds:o=>o.y}[sortBy];
+  return Object.values(T).map(o=>({...o,v:v(o),un:sortBy==='avg'&&o.q<10})).sort((a,b)=>a.un-b.un||b.v-a.v||b.y-a.y)}
+function boardHTML(id){const R=standings(id);let k=0;
+  return R.length?`<ol class="lb">${R.map(o=>`<li class="${!o.un&&!k?'win':''}"><span class="num rank">${o.un?'–':++k}</span><div><b>${esc(o.n)}</b><small>${o.un?`Ranked after ${10-o.q} more question${o.q===9?'':'s'}`:`${num(o.g)} game${o.g===1?'':'s'}, ${num(o.w)} win${o.w===1?'':'s'}`}</small><small>${Math.round(100*o.h/o.q)}% answered right, ${num(o.c)} perfect 100${o.c===1?'':'s'}</small></div><span class="num">${sortBy==='avg'?o.v.toFixed(1):num(o.v)}</span></li>`).join('')}</ol>`:'<div class="card"><p>No finished games here yet. Play a lobby game with at least two people and the scores will show up.</p></div>'}
+function logGame(){ // called once by every player when a lobby game ends
+  if(solo||!okCrew(G.crew))return;const id=G.crew.id,b=board(id);
+  if(!b.games.some(g=>g.id===G.gid)){const p=G.pl.map((x,k)=>{const R=G.res.map(r=>r[k]).filter(r=>r&&!r[3]);return[x.n,R.reduce((s,r)=>s+r[1],0),R.filter(r=>r[1]===100).length,R.filter(r=>r[1]>0).length,R.length]}).filter(x=>x[4]>0);
+    if(p.length<2)return;b.games.push({id:G.gid,t:Date.now(),p});keep(id)}
+  sync(id).then(()=>{if(view.startsWith('end')&&$('#lbend'))$('#lbend').innerHTML=boardHTML(id)})}
+function drawBoard(msg=''){
+  view='board';const c=crews[0],back=()=>{view='';home()};
+  app.innerHTML=`<div class="top"><h1>Leaderboard</h1><button class="ghost" id="leave">Back</button></div>`+(c?`<section class="card"><div class="row"><div><label for="l-c">Crew</label><select id="l-c">${crews.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div><div><label for="l-t">Games from</label><select id="l-t">${[[0,'All time'],[30,'Last 30 days'],[7,'Last 7 days']].map(([a,b])=>`<option value="${a}"${a===span?' selected':''}>${b}</option>`).join('')}</select></div></div>
+<div class="tabs" role="group" aria-label="Rank by">${[['avg','Ball knowledge'],['win','Wins'],['yds','Total yards']].map(([a,b])=>`<button data-s="${a}" aria-pressed="${a===sortBy}">${b}</button>`).join('')}</div></section>
+<p class="lead" id="lbmsg" style="font-size:16px;margin:12px 0">${esc(msg)||(sortBy==='avg'?'Average yards per question. Ranked after 10 questions.':sortBy==='win'?'Games won. Ties count for everyone who tied.':'All yards gained.')}</p><div id="lbox">${boardHTML(c.id)}</div>
+<section class="card" style="margin-top:14px"><label for="l-n">Crew name</label><div class="or" style="margin:0"><input id="l-n" maxlength="24" value="${esc(c.name)}"><button id="l-s" class="alt">Rename</button></div><button id="l-k" class="alt" style="width:100%;margin-top:10px">Copy leaderboard link</button></section>
+<p class="fine">Scores go with the username, so type yours the same way every time. Only lobby games with two or more people count. Each player's browser keeps a backup of this board, so it comes back after the site restarts as long as one of you still has it.</p>`:'<section class="card"><p>Your crew starts with your first lobby. Host one or join a friend’s, finish a game, and everyone’s scores land here.</p></section>');
+  $('#leave').onclick=back;if(!c)return;
+  $('#l-c').onchange=e=>{useCrew(crews.find(x=>x.id===e.target.value));openBoard()};
+  $('#l-t').onchange=e=>{span=+e.target.value;drawBoard()};
+  app.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{sortBy=b.dataset.s;drawBoard()});
+  $('#l-s').onclick=()=>{const n=cname($('#l-n').value),b=board(c.id);b.name=n;b.nt=Date.now();keep(c.id);c.name=n;useCrew(c);openBoard()};
+  $('#l-k').onclick=e=>{const u=location.origin+'/?crew='+c.id,t=e.target;navigator.clipboard?.writeText(u).then(()=>t.textContent='Link copied',()=>t.textContent=u)??(t.textContent=u)}}
+function openBoard(){drawBoard();const c=crews[0];if(c)sync(c.id).then(ok=>{if(view==='board'&&crews[0].id===c.id&&document.activeElement?.id!=='l-n')drawBoard(ok?'':'Could not reach the site, so this is the copy saved on your device.')})}
 /* ---------- scoring ---------- */
 const cache={};
 function ans(qi){return cache[qi]??=(()=>{const a=Q[qi].a,n=a.length/3,m=new Map,l=[];
@@ -133,7 +181,7 @@ const live=()=>solo?[{presence:{id:pid,n:name,...my}}]:peers.filter(p=>p.presenc
 const here=id=>id===pid||live().some(p=>p.presence.id===id);
 const isHost=()=>G&&G.h===pid;
 function say(o){Object.assign(my,o);if(lobby)lobby.presence(o).catch(()=>{})}
-function save(){SS('db_game3',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
+function save(){SS('db_game4',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
 function push(){G.v++;save();if(!solo)say({g:G});changed()}
 function valid(g){return g&&typeof g==='object'&&Array.isArray(g.pl)&&g.pl.length<=MAX&&g.pl.every(p=>p&&typeof p.id==='string'&&typeof p.n==='string')&&Array.isArray(g.qs)&&g.qs.every(q=>Q[q])&&Array.isArray(g.res)&&g.res.every(Array.isArray)&&g.set&&['lobby','q','r','end'].includes(g.ph)&&(g.ph==='lobby'||g.r<g.qs.length)}
 function onPeers(list){
@@ -145,6 +193,7 @@ function onPeers(list){
     if(isHost())say({g:null});
     G=JSON.parse(JSON.stringify(best));save();
     if(G.kick?.includes(pid)){leave('The host removed you from that lobby.');return}
+    if(G.pl.some(p=>p.id===pid)&&okCrew(G.crew)&&crews[0]?.id!==G.crew.id)useCrew(G.crew);
     changed();
   }else patch();
 }
@@ -158,32 +207,35 @@ async function enter(c,host){
   if(!room){homeErr='Live lobbies are not available right now.';view='';home();return}
   code=c;solo=false;homeErr='';
   app.innerHTML='<div class="top"><h1>Finding lobby '+esc(c)+'…</h1></div>';view='wait';
-  try{lobby=await room.join('deepbench3-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
+  try{lobby=await room.join('deepbench4-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
   joinedAt=Date.now();
   my={id:pid,n:name,g:null,a:my.a||null};lobby.presence(my).catch(()=>{});
   drop=[lobby.onPeers(ch=>onPeers(ch.peers),()=>leave('The connection to the lobby was lost.'))];
-  if(host)G=host,push();
+  if(host){G=host;if(G.crew)useCrew(G.crew);push()}
 }
 function leave(msg=''){
   drop.forEach(f=>{try{f()}catch(e){}});drop=[];lobby?.leave().catch(()=>{});lobby=null;G=null;code='';solo=false;peers=[];my={};seenKey='';goneAt={};hostGone=0;save();homeErr=msg;view='';home();
 }
-const fresh=()=>({h:pid,ep:0,v:0,gid:rid(5),ph:'lobby',pl:[{id:pid,n:name,c:0}],set:{n:7,s:30,t:3,m:'all'},qs:[],r:0,res:[],t0:Date.now(),kick:[]});
+const fresh=alone=>({crew:alone?null:crews[0]||newCrew(),h:pid,ep:0,v:0,gid:rid(5),ph:'lobby',pl:[{id:pid,n:name,c:0}],set:{n:7,s:30,t:3,m:'all'},qs:[],r:0,res:[],t0:Date.now(),kick:[]});
 
 /* ---------- host duties ---------- */
+const inMode={all:q=>!q.c.startsWith('leg'),yr:q=>!!q.k,off:q=>['off','col'].includes(q.c),def:q=>q.c==='def',leg:q=>q.c.startsWith('leg'),mix:()=>true};
 function pickQs(){
-  let old=[];try{old=JSON.parse(LS('db_seen3')||'[]')}catch(e){}
-  const seen=new Set(old),m=G.set.m,pool={};
-  Q.forEach((q,k)=>{if(m==='off'&&!['off','col','legO'].includes(q.c)||m==='def'&&!['def','legD'].includes(q.c)||m==='leg'&&!q.c.startsWith('leg')||m!=='leg'&&seen.has(k))return;
-    (pool[q.c+(q.q.includes(' for the ')?'t':/ in \d{4}/.test(q.q)?'y':'')]??=[]).push(k)});
-  const out=[];let keys=[];
-  while(out.length<G.set.n){if(!keys.length)keys=Object.keys(pool).sort(()=>Math.random()-.5);
-    if(!keys.length)break;const l=pool[keys.pop()];if(l.length)out.push(l.splice(Math.random()*l.length|0,1)[0]);else if(Object.values(pool).every(x=>!x.length))break}
-  LS('db_seen3',JSON.stringify([...old,...out].slice(-250)));return out}
+  let old=[];try{old=JSON.parse(LS('db_seen4')||'[]')}catch(e){}
+  const seen=new Set(old),fit=inMode[G.set.m]||inMode.all,year={},rest={},mix=a=>{for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a};
+  Q.forEach((q,k)=>{if(!fit(q)||(seen.has(k)&&G.set.m!=='leg'))return;
+    const o=q.k?year:rest;(o[q.c+(q.k||(q.q.includes(' for the ')?'t':''))]??=[]).push(k)});
+  // about half of each game is tied to a specific year
+  const n=G.set.n,ny=G.set.m==='yr'?n:Object.keys(year).length?Math.round(n*.5):0;
+  const draw=(pool,n)=>{const out=[];let keys=[];while(out.length<n){if(!keys.length)keys=mix(Object.keys(pool).filter(k=>pool[k].length));if(!keys.length)break;const l=pool[keys.pop()];if(l.length)out.push(l.splice(Math.random()*l.length|0,1)[0])}return out};
+  const y=draw(year,ny),out=mix([...y,...draw(rest,n-y.length)]);
+  if(out.length<n)out.push(...draw(year,n-out.length));
+  LS('db_seen4',JSON.stringify([...old,...out].slice(-600)));return out}
 function kickoff(){G.qs=pickQs();G.gid=rid(5);G.r=0;G.res=[];G.ph='q';G.t0=Date.now();push()}
 function next(){if(!isHost()||G.ph!=='r')return;if(G.r+1>=G.qs.length)G.ph='end';else{G.r++;G.ph='q'}G.t0=Date.now();push()}
 const rk=()=>G.gid+':'+G.r;
 const reply=id=>{const a=id===pid?my.a:live().find(p=>p.presence.id===id&&p.presence.a?.k===rk())?.presence.a;return a&&a.k===rk()?a:null};
-function reveal(){G.res[G.r]=G.pl.map(p=>{const a=reply(p.id),i=a&&Number.isInteger(a.i)&&P[a.i]?a.i:-1;const x=(p.id===pid?my.x:live().find(z=>z.presence.id===p.id&&z.presence.x?.k===rk())?.presence.x);return[i,yards(G.qs[G.r],i),x&&x.k===rk()&&Array.isArray(x.l)?x.l.filter(j=>Number.isInteger(j)&&P[j]).slice(0,5):[]]});G.ph='r';G.t0=Date.now();push()}
+function reveal(){G.res[G.r]=G.pl.map(p=>{const a=reply(p.id),i=a&&Number.isInteger(a.i)&&P[a.i]?a.i:-1;const x=(p.id===pid?my.x:live().find(z=>z.presence.id===p.id&&z.presence.x?.k===rk())?.presence.x);return[i,yards(G.qs[G.r],i),x&&x.k===rk()&&Array.isArray(x.l)?x.l.filter(j=>Number.isInteger(j)&&P[j]).slice(0,5):[],here(p.id)||a?0:1]});G.ph='r';G.t0=Date.now();push()}
 function tick(){
   if(!G){if(lobby&&view==='wait'&&Date.now()-joinedAt>7000)leave('No open lobby uses that code. Check it with the host.');return}
   const now=Date.now(),el=now-start;
@@ -219,13 +271,14 @@ ${['#f4f6f5','#f4f6f5','#f4f6f5','#f4f6f5','#f4f6f5','#ff6b1a'].map((c,k)=>`<use
 <section class="card"><label for="user">Your username</label><input id="user" maxlength="16" autocomplete="nickname" placeholder="Pick a name" value="${esc(name)}">
 <p class="err" id="err" role="alert">${esc(homeErr)}</p>
 <div class="row"><button id="host">Host a private lobby</button><button id="solo" class="alt">Play solo</button></div>
-<div class="or"><input id="code" maxlength="5" aria-label="Lobby code" placeholder="Have a lobby code?" autocapitalize="characters" autocomplete="off"><button id="join" class="alt">Join</button></div></section>
-<section class="steps"><h2>How yards work</h2><ul><li>Every player who fits is ranked by the stat in the prompt. The lowest gains 100 yards and the highest gains 5.</li><li>Tied stats go to the player with fewer career games. In All-time questions, ties score the same.</li><li>If you did it in several seasons, his best one counts, so a star never sneaks through as a deep cut.</li><li>A wrong name costs a try. Run out of tries or time and you gain nothing.</li><li>Lobbies hold up to six people. If the host drops, someone else takes over.</li></ul></section>
-<p class="fine">Regular season stats, 1999 through week 15 of 2026, from <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a>. Questions that start with “All-time” go back as far as 1932 and use <a href="https://en.wikipedia.org/wiki/Category:National_Football_League_lists" target="_blank" rel="noopener">Wikipedia’s NFL leader lists</a>, adapted under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Team totals include earlier cities and names. Every answer links to its Pro Football Reference page so you can check it; some older yardage totals differ by a few yards there. Sacks, forced fumbles and defensive touchdowns count from 2010 on, when the data is exact. Not affiliated with the NFL, Krillion or Pro Football Reference.</p>`.replace('If you did it in several seasons, his best one counts','If he did it in several seasons, his best one counts');
+<div class="or"><input id="code" maxlength="5" aria-label="Lobby code" placeholder="Have a lobby code?" autocapitalize="characters" autocomplete="off"><button id="join" class="alt">Join</button></div><button id="lb" class="alt" style="width:100%;margin-top:12px">Leaderboard</button></section>
+<section class="steps"><h2>How yards work</h2><ul><li>Every player who fits is ranked by the stat in the prompt. The lowest gains 100 yards and the highest gains 5.</li><li>Tied stats go to the player with fewer career games. In All-time questions, ties score the same.</li><li>If you did it in several seasons, his best one counts, so a star never sneaks through as a deep cut.</li><li>A wrong name costs a try. Run out of tries or time and you gain nothing.</li><li>Lobby games count toward your crew's leaderboard, ranked by average yards per question.</li><li>Lobbies hold up to six people. If the host drops, someone else takes over.</li></ul></section>
+<p class="fine">Regular season stats, 2000 through week 15 of 2026, from <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a>. Questions that start with “All-time” go back as far as 1932 and use <a href="https://en.wikipedia.org/wiki/Category:National_Football_League_lists" target="_blank" rel="noopener">Wikipedia’s NFL leader lists</a>, adapted under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Team totals include earlier cities and names. Every answer links to its Pro Football Reference page so you can check it; some older yardage totals differ by a few yards there. Sacks, forced fumbles and defensive touchdowns count from 2010 on, when the data is exact. Not affiliated with the NFL, Krillion or Pro Football Reference.</p>`.replace('If you did it in several seasons, his best one counts','If he did it in several seasons, his best one counts');
   homeErr='';
   const ok=()=>{name=clean($('#user').value);if(!name){$('#err').textContent='Pick a username first.';$('#user').focus();return false}LS('db_name',name);return true};
   $('#host').onclick=()=>ok()&&enter(rid(5,'ABCDEFGHJKLMNPQRSTUVWXYZ'),fresh());
-  $('#solo').onclick=()=>{if(!ok())return;solo=true;my={id:pid,n:name};G=fresh();kickoff()};
+  $('#solo').onclick=()=>{if(!ok())return;solo=true;my={id:pid,n:name};G=fresh(true);kickoff()};
+  $('#lb').onclick=openBoard;
   $('#join').onclick=()=>{if(!ok())return;const c=$('#code').value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(c)){$('#err').textContent='Lobby codes are five letters.';return}enter(c)};
   $('#code').onkeydown=e=>{if(e.key==='Enter')$('#join').click()};
 }
@@ -241,12 +294,13 @@ function drawLobby(){
   view='lobby';const h=isHost();
   app.innerHTML=top_('Private lobby')+`<section class="codebox"><p>Lobby code</p><p class="num" id="lc">${esc(code)}</p><button id="copy">Copy invite link</button></section>
 <section class="card"><h2 style="font-size:28px">${G.pl.length} of ${MAX} players</h2><div class="seats">${Array.from({length:MAX},(_,k)=>{const p=G.pl[k];return p?`<div class="seat">${hel(p.c)}${esc(p.n)}<small>${p.id===pid?'You':''}${p.id===G.h?(p.id===pid?', host':'Host'):''}</small>${h&&p.id!==pid?`<button data-k="${k}" aria-label="Remove ${esc(p.n)}">Remove</button>`:''}</div>`:`<div class="seat open">${hel(4)}Open</div>`}).join('')}</div>
-<div class="row" style="margin-bottom:14px">${sel('s-n','Rounds',[[5,5],[7,7],[10,10]],G.set.n)+sel('s-s','Seconds per round',[[15,15],[20,20],[30,30],[45,45],[60,60]],G.set.s)+sel('s-t','Tries',[[1,'1'],[3,'3'],[5,'5']],G.set.t)+sel('s-m','Questions',[['all','Everything'],['off','Offense'],['def','Defense'],['leg','All-time legends']],G.set.m)}</div>
+<div class="row" style="margin-bottom:14px">${sel('s-n','Rounds',[[5,5],[7,7],[10,10]],G.set.n)+sel('s-s','Seconds per round',[[15,15],[20,20],[30,30],[45,45],[60,60]],G.set.s)+sel('s-t','Tries',[[1,'1'],[3,'3'],[5,'5']],G.set.t)+sel('s-m','Questions',[['all','2000 to today'],['yr','Specific years only'],['off','Offense'],['def','Defense'],['leg','All-time legends'],['mix','Everything, legends too']],G.set.m)}${okCrew(G.crew)?sel('s-c','Leaderboard',h?[...crews.map(c=>[c.id,esc(c.name)]),['new','Start a new crew']]:[[G.crew.id,esc(cname(G.crew.name))]],G.crew.id):''}</div>
 ${h?`<button id="go" style="width:100%">${G.pl.length>1?'Start game':'Start alone'}</button>`:'<p><b>Waiting for the host to start.</b></p>'}</section>
 <p class="fine">Send friends the invite link, or have them open this site and type the code. No account needed.</p>`;
   $('#copy').onclick=e=>{const u=location.origin+'/?code='+code;navigator.clipboard?.writeText(u).then(()=>e.target.textContent='Link copied',()=>e.target.textContent=u)??(e.target.textContent=u)};
   if(!h)return;
   $('#go').onclick=kickoff;
+  $('#s-c').onchange=e=>{const v=e.target.value;G.crew=v==='new'?newCrew():{...crews.find(c=>c.id===v)};if(v==='new'){let n=2;const b=G.crew.name;while(crews.some(c=>c.name===G.crew.name))G.crew.name=cname(b.slice(0,21)+' '+n++);board(G.crew.id).name=G.crew.name}useCrew(G.crew);push()};
   app.querySelectorAll('.seat button').forEach(b=>b.onclick=()=>{const p=G.pl.splice(+b.dataset.k,1)[0];G.kick.push(p.id);push()});
   for(const[k,id]of[['n','s-n'],['s','s-s'],['t','s-t'],['m','s-m']])$('#'+id).onchange=e=>{G.set[k]=k==='m'?e.target.value:+e.target.value;push()};
 }
@@ -303,8 +357,10 @@ function drawEnd(){
   const v='end'+G.gid+isHost();if(view===v)return;view=v;scrollTo(0,0);const o=order(),tie=o.length>1&&o[0].t===o[1].t;
   app.innerHTML=top_('Final score')+`<h2 class="podium">${solo?`${num(o[0].t)} of ${num(G.qs.length*100)} yards`:tie?`Tie at ${num(o[0].t)} yards`:`${esc(o[0].n)} wins`}</h2>
 <ul class="res">${o.map(p=>{const b=G.res.map((r,n)=>({n,i:r[p.k]?.[0]??-1,y:r[p.k]?.[1]||0})).sort((a,b)=>b.y-a.y)[0];return `<li class="${p.t===o[0].t&&!solo?'win':''}">${hel(p.c)}<div><b>${esc(p.n)}</b><small>${b&&b.y?`Best pull: ${link(b.i)}, +${b.y}`:'No gains'}</small></div><span class="num">${num(p.t)}</span></li>`}).join('')}</ul>
+${!solo&&okCrew(G.crew)?`<h2 style="color:#fff;font-size:30px;margin:20px 0 8px">${esc(cname(G.crew.name))} leaderboard</h2><div id="lbend"></div>`:''}
 <section class="best"><h2>Round by round</h2><table>${G.qs.map((qi,r)=>`<tr><td>${esc(Q[qi].q)}<br>${G.pl.map((p,k)=>{const x=G.res[r]?.[k];return (solo?'':esc(p.n)+': ')+(x&&x[0]>=0?link(x[0])+' +'+x[1]:'no gain')}).join('<br>')}</td></tr>`).join('')}</table></section>
 <div class="bar">${isHost()?`<button id="again" style="width:100%">${solo?'Play again':'Back to lobby'}</button>`:'<p style="color:#fff"><b>The host can start a rematch.</b></p>'}</div>`;
+  if($('#lbend')){sortBy='avg';span=0;$('#lbend').innerHTML=boardHTML(G.crew.id);logGame();$('#lbend').innerHTML=boardHTML(G.crew.id)}
   if($('#again'))$('#again').onclick=()=>{if(solo)kickoff();else{G.ph='lobby';G.t0=Date.now();push()}};
 }
 
@@ -312,10 +368,11 @@ function drawEnd(){
 async function get(f){const r=await fetch(f);if(!r.ok)throw Error(f);return r.json()}
 async function boot(){
   try{[P,Q]=await Promise.all([get('players.json'),get('questions.json')])}catch(e){$('#load').textContent='The player list did not load. Reload the page to try again.';return}
+  const cw=new URLSearchParams(location.search).get('crew');if(cw&&/^[a-z0-9]{12}$/.test(cw)&&!crews.some(c=>c.id===cw))useCrew({id:cw,name:'Our crew'});else if(cw)useCrew(crews.find(c=>c.id===cw));
   K=P.map(p=>[p[0],...(p[5]||'').split('|')].filter(Boolean).map(norm));
-  let s=null;try{s=JSON.parse(SS('db_game3'))}catch(e){}
+  let s=null;try{s=JSON.parse(SS('db_game4'))}catch(e){}
   if(s&&s.solo&&valid(s.G)){solo=true;G=s.G;my={id:pid,n:name,a:s.a};changed()}else home();
-  room=net;const inv=(new URLSearchParams(location.search).get('code')||'').toUpperCase();if(inv&&/^[A-Z]{5}$/.test(inv)&&view==='home')$('#code').value=inv;
+  room=net;const inv=(new URLSearchParams(location.search).get('code')||'').toUpperCase();if(inv&&/^[A-Z]{5}$/.test(inv)&&view==='home')$('#code').value=inv;if(cw&&crews.length&&view==='home')openBoard();else if(crews[0])sync(crews[0].id);
   if(s&&!s.solo&&s.code&&view==='home'&&(!inv||inv===s.code)){const g=valid(s.G)?s.G:null;my.a=s.a;enter(s.code,g&&g.h===pid?g:null)}
 }
 boot();

@@ -24,6 +24,36 @@ function drop(peer) {
   if (r && !r.size) rooms.delete(peer.room);
 }
 
+// Leaderboards: finished games per crew, in memory. Players' browsers hold copies and send back whatever is missing.
+const crews = new Map();  // crew id -> { name, nt, games: Map(game id -> game), used }
+const MAX_CREWS = 1000, MAX_GAMES = 400, MAX_LB = 300000;
+const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const text = (s, n) => String(s).replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, n);
+function cleanGame(g) {
+  if (!g || typeof g.id !== 'string' || !/^[a-z0-9]{5}$/.test(g.id) || !Number.isFinite(g.t) || g.t < 1.79e12 || g.t > Date.now() + 864e5) return null;
+  if (!Array.isArray(g.p) || g.p.length < 2 || g.p.length > 6) return null;
+  const p = [];
+  for (const x of g.p) {
+    if (!Array.isArray(x) || typeof x[0] !== 'string' || !text(x[0], 16)) return null;
+    const [n, y, c, h, q] = x;
+    if (!int(q, 1, 10) || !int(h, 0, q) || !int(c, 0, h) || !int(y, 0, h * 100)) return null;
+    p.push([text(n, 16), y, c, h, q]);
+  }
+  return { id: g.id, t: Math.round(g.t), p };
+}
+function boardOf(id) { const c = crews.get(id); if (c) c.used = Date.now(); return { name: c?.name || '', nt: c?.nt || 0, games: c ? [...c.games.values()] : [] }; }
+function addGames(m) {
+  let c = crews.get(m.crew);
+  if (!c) {
+    if (crews.size >= MAX_CREWS) crews.delete([...crews].sort((a, b) => a[1].used - b[1].used)[0][0]);
+    crews.set(m.crew, c = { name: '', nt: 0, games: new Map(), used: 0 });
+  }
+  c.used = Date.now();
+  if (Number.isFinite(m.nt) && m.nt > c.nt && m.nt < Date.now() + 864e5 && typeof m.name === 'string') { c.nt = m.nt; c.name = text(m.name, 24); }
+  for (const g of (Array.isArray(m.games) ? m.games : []).slice(0, MAX_GAMES)) { const k = cleanGame(g); if (k && !c.games.has(k.id)) c.games.set(k.id, k); }
+  if (c.games.size > MAX_GAMES) c.games = new Map([...c.games].sort((a, b) => a[1].t - b[1].t).slice(-MAX_GAMES));
+}
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/rt' && req.method === 'GET') {
@@ -53,6 +83,24 @@ http.createServer((req, res) => {
       peer.state = m.presence;
       tell(peer, { p: peer.id, d: peer.state });
       res.writeHead(204).end();
+    });
+    return;
+  }
+  if (url.pathname === '/lb' && req.method === 'GET') {
+    const id = url.searchParams.get('crew') || '';
+    if (!/^[a-z0-9]{12}$/.test(id)) { res.writeHead(400).end(); return; }
+    res.writeHead(200, { 'content-type': TYPES.json, 'cache-control': 'no-store' }).end(JSON.stringify(boardOf(id)));
+    return;
+  }
+  if (url.pathname === '/lb' && req.method === 'POST') {
+    let body = '', big = false;
+    req.setEncoding('utf8');
+    req.on('data', d => { if (big) return; body += d; if (body.length > MAX_LB) { big = true; res.writeHead(413).end(); } });
+    req.on('end', () => {
+      if (big) return;
+      let m; try { m = JSON.parse(body); } catch { res.writeHead(400).end(); return; }
+      if (!m || !/^[a-z0-9]{12}$/.test(m.crew)) { res.writeHead(400).end(); return; }
+      addGames(m); res.writeHead(204).end();
     });
     return;
   }
