@@ -146,6 +146,11 @@ label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
 .rail li{position:relative}.rail i{position:absolute;left:2px;bottom:1px;width:15px;height:15px;border-radius:50%;background:#0b7a34;color:#fff;font:700 11px/15px Saira,system-ui,sans-serif;text-align:center}
 .duo .find li button{flex-wrap:wrap;gap:0 10px;align-content:center}
 @media(min-width:620px){.play.duo{grid-template-columns:minmax(0,1fr) 170px;gap:20px}.rail li{grid-template-columns:34px minmax(0,1fr);padding:6px 10px}.rail .hel{width:34px}.rail b{font-size:15px}}
+/* ready up */
+.seat .rd{display:none;margin:4px auto 0;width:max-content;max-width:100%;padding:0 8px;border-radius:6px;background:#0b7a34;color:#fff;font-size:13px;line-height:1.6}
+.seat.rdy{box-shadow:0 0 0 3px #0b7a34}.seat.rdy .rd{display:block}
+#rdy{width:100%;margin-bottom:10px}#rdy[aria-pressed=true]{background:#0b7a34;color:#fff}
+#rdn{font-weight:600;margin:-2px 0 0}
 </style>
 <script>
 {
@@ -376,15 +381,28 @@ function draw(){
   const l=$('#leave');if(l)l.onclick=()=>leave();
 }
 function sel(id,l,opts,v){return `<div><label for="${id}">${l}</label><select id="${id}" ${isHost()?'':'disabled'}>${opts.map(([a,b])=>`<option value="${a}"${String(a)===String(v)?' selected':''}>${b}</option>`).join('')}</select></div>`}
+// ready is tied to the game id, which changes with every game, so everyone starts the next lobby not ready
+const isReady=id=>(id===pid?my.rdy:live().find(p=>p.presence.id===id)?.presence.rdy)===G.gid;
+function patchLobby(){
+  if(!$('#rdn'))return;const o=G.pl.filter(p=>p.id!==G.h),n=o.filter(p=>isReady(p.id)).length,all=n===o.length;
+  app.querySelectorAll('.seat[data-id]').forEach(e=>e.classList.toggle('rdy',e.dataset.id!==G.h&&isReady(e.dataset.id)));
+  $('#rdn').textContent=!o.length?'':all?'Everyone is ready':`${n} of ${o.length} ready`;
+  const b=$('#rdy'),g=$('#go'),w=$('#wait');
+  if(b){const m=isReady(pid);b.setAttribute('aria-pressed',m);b.textContent=m?'You’re ready. Tap to undo':'Ready up'}
+  if(g){g.textContent=!o.length?'Start alone':all?'Start game':`Start anyway, ${n} of ${o.length} ready`;g.classList.toggle('alt',!all)}
+  if(w)w.textContent=all?'Everyone is ready. Waiting for the host to start.':'Waiting for everyone to ready up.';
+}
 function drawLobby(){
   view='lobby';const h=isHost();
   app.innerHTML=top_('Private lobby')+`<section class="codebox"><p>Lobby code</p><p class="num" id="lc">${esc(code)}</p><button id="copy">Copy invite link</button></section>
-<section class="card"><h2 style="font-size:28px">${G.pl.length} of ${MAX} players</h2><div class="seats">${G.pl.map((p,k)=>{return `<div class="seat">${hel(p.c,p.ic)}${esc(p.n)}<small>${p.id===pid?'You':''}${p.id===G.h?(p.id===pid?', host':'Host'):''}</small>${h&&p.id!==pid?`<button data-k="${k}" aria-label="Remove ${esc(p.n)}">Remove</button>`:''}</div>`}).join('')}${G.pl.length<MAX?`<div class="seat open">${hel(4)}${MAX-G.pl.length} open</div>`:''}</div>
-<button class="alt" id="look" style="width:100%;margin-bottom:12px" aria-expanded="${picking}">${picking?'Done':'Change your icon and color'}</button>${picking?pickHTML().replace('class="pick"','class="pick" style="margin:0 0 14px"'):''}
+<section class="card"><h2 style="font-size:28px">${G.pl.length} of ${MAX} players</h2><p id="rdn" role="status"></p><div class="seats">${G.pl.map((p,k)=>{return `<div class="seat" data-id="${esc(p.id)}">${hel(p.c,p.ic)}${esc(p.n)}<small>${p.id===pid?'You':''}${p.id===G.h?(p.id===pid?', host':'Host'):''}</small><span class="rd">✓ Ready</span>${h&&p.id!==pid?`<button data-k="${k}" aria-label="Remove ${esc(p.n)}">Remove</button>`:''}</div>`}).join('')}${G.pl.length<MAX?`<div class="seat open">${hel(4)}${MAX-G.pl.length} open</div>`:''}</div>
+${h?'':'<button id="rdy" aria-pressed="false">Ready up</button>'}<button class="alt" id="look" style="width:100%;margin-bottom:12px" aria-expanded="${picking}">${picking?'Done':'Change your icon and color'}</button>${picking?pickHTML().replace('class="pick"','class="pick" style="margin:0 0 14px"'):''}
 <div class="row" style="margin-bottom:14px">${sel('s-n','Rounds',[[5,5],[7,7],[10,10],[15,15],[20,20]],G.set.n)+sel('s-s','Seconds per round',[[15,15],[20,20],[30,30],[45,45],[60,60]],G.set.s)+sel('s-t','Tries',[[1,'1'],[3,'3'],[5,'5']],G.set.t)+sel('s-m','Questions',[['all','2000 to today'],['yr','Specific years only'],['off','Offense'],['def','Defense'],['leg','All-time legends'],['mix','Everything, legends too']],G.set.m)}${okCrew(G.crew)?sel('s-c','Leaderboard',h?[...crews.map(c=>[c.id,esc(c.name)]),['new','Start a new crew']]:[[G.crew.id,esc(cname(G.crew.name))]],G.crew.id):''}</div>
-${h?`<button id="go" style="width:100%">${G.pl.length>1?'Start game':'Start alone'}</button>`:'<p><b>Waiting for the host to start.</b></p>'}</section>
+${h?`<button id="go" style="width:100%">${G.pl.length>1?'Start game':'Start alone'}</button>`:'<p><b id="wait">Waiting for the host to start.</b></p>'}</section>
 <p class="fine">Send friends the invite link, or have them open this site and type the code. No account needed.</p>`;
   $('#copy').onclick=e=>{const u=location.origin+'/?code='+code;navigator.clipboard?.writeText(u).then(()=>e.target.textContent='Link copied',()=>e.target.textContent=u)??(e.target.textContent=u)};
+  if($('#rdy'))$('#rdy').onclick=()=>{say({rdy:isReady(pid)?null:G.gid});patchLobby()};
+  patchLobby();
   $('#look').onclick=()=>{picking=!picking;drawLobby();$('#leave').onclick=()=>leave()};bindPick(()=>{drawLobby();$('#leave').onclick=()=>leave()});
   if(!h)return;
   $('#go').onclick=kickoff;
@@ -421,6 +439,7 @@ function guess(i){
 }
 function lock(i){say({a:{k:rk(),i}});save();patch();tick()}
 function patch(){
+  if(G&&G.ph==='lobby'&&view==='lobby'){patchLobby();return}
   if(!G||view!=='q'+rk()+(G.pl.length>1)||G.ph!=='q')return;
   const a=reply(pid);
   if(a&&!$('#find').hidden){$('#find').hidden=true;$('#msg').textContent=a.i<0?'Out of tries. No gain this round.':`${P[a.i][0]} is locked in.`+(solo?'':' Waiting on the others.')}
