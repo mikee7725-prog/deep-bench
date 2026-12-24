@@ -182,7 +182,7 @@ const live=()=>solo?[{presence:{id:pid,n:name,...my}}]:peers.filter(p=>p.presenc
 const here=id=>id===pid||live().some(p=>p.presence.id===id);
 const isHost=()=>G&&G.h===pid;
 function say(o){Object.assign(my,o);if(lobby)lobby.presence(o).catch(()=>{})}
-function save(){SS('db_game7',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
+function save(){SS('db_game8',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
 function push(){G.v++;save();if(!solo)say({g:G});changed()}
 function valid(g){return g&&typeof g==='object'&&Array.isArray(g.pl)&&g.pl.length<=MAX&&g.pl.every(p=>p&&typeof p.id==='string'&&typeof p.n==='string')&&Array.isArray(g.qs)&&g.qs.every(q=>Q[q])&&Array.isArray(g.res)&&g.res.every(Array.isArray)&&g.set&&['lobby','q','r','end'].includes(g.ph)&&(g.ph==='lobby'||g.r<g.qs.length)}
 function onPeers(list){
@@ -208,7 +208,7 @@ async function enter(c,host){
   if(!room){homeErr='Live lobbies are not available right now.';view='';home();return}
   code=c;solo=false;homeErr='';
   app.innerHTML='<div class="top"><h1>Finding lobby '+esc(c)+'…</h1></div>';view='wait';
-  try{lobby=await room.join('deepbench7-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
+  try{lobby=await room.join('deepbench8-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
   joinedAt=Date.now();
   my={id:pid,n:name,g:null,a:my.a||null};lobby.presence(my).catch(()=>{});
   drop=[lobby.onPeers(ch=>onPeers(ch.peers),()=>leave('The connection to the lobby was lost.'))];
@@ -372,7 +372,7 @@ async function boot(){
   try{[P,Q]=await Promise.all([get('players.json'),get('questions.json')])}catch(e){$('#load').textContent='The player list did not load. Reload the page to try again.';return}
   const cw=new URLSearchParams(location.search).get('crew');if(cw&&/^[a-z0-9]{12}$/.test(cw)&&!crews.some(c=>c.id===cw))useCrew({id:cw,name:'Our crew'});else if(cw)useCrew(crews.find(c=>c.id===cw));
   K=P.map(p=>[p[0],...(p[5]||'').split('|')].filter(Boolean).map(norm));
-  let s=null;try{s=JSON.parse(SS('db_game7'))}catch(e){}
+  let s=null;try{s=JSON.parse(SS('db_game8'))}catch(e){}
   if(s&&s.solo&&valid(s.G)){solo=true;G=s.G;my={id:pid,n:name,a:s.a};changed()}else home();
   room=net;const inv=(new URLSearchParams(location.search).get('code')||'').toUpperCase();if(inv&&/^[A-Z]{5}$/.test(inv)&&view==='home')$('#code').value=inv;if(cw&&crews.length&&view==='home')openBoard();else if(crews[0])sync(crews[0].id);
   if(s&&!s.solo&&s.code&&view==='home'&&(!inv||inv===s.code)){const g=valid(s.G)?s.G:null;my.a=s.a;enter(s.code,g&&g.h===pid?g:null)}
