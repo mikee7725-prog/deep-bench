@@ -36,7 +36,7 @@ function cleanGame(g) {
   for (const x of g.p) {
     if (!Array.isArray(x) || typeof x[0] !== 'string' || !text(x[0], 16)) return null;
     const [n, y, c, h, q] = x;
-    if (!int(q, 1, 10) || !int(h, 0, q) || !int(c, 0, h) || !int(y, 0, h * 100)) return null;
+    if (!int(q, 1, 20) || !int(h, 0, q) || !int(c, 0, h) || !int(y, 0, h * 100)) return null;
     p.push([text(n, 16), y, c, h, q]);
   }
   return { id: g.id, t: Math.round(g.t), p };

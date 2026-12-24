@@ -236,7 +236,7 @@ function pickQs(){
   for(const pass of[0,1,2])for(const k of all){if(out.length>=n)break;if(out.includes(k)||(pass<2&&G.set.m!=='leg'&&seen.has(qh(k)))||(!pass&&clash(k)))continue;out.push(k);sets.push(ans(k).m)}
   out.forEach(saw);return out}
 function kickoff(){G.qs=pickQs();G.gid=rid(5);G.r=0;G.res=[];G.ph='q';G.t0=Date.now();push()}
-function next(){if(!isHost()||G.ph!=='r')return;if(G.r+1>=G.qs.length)G.ph='end';else{G.r++;G.ph='q'}G.t0=Date.now();push()}
+function next(){if(!isHost()||G.ph!=='r')return;G.res[G.r].forEach(x=>{x[2]=[]});/* wrong guesses only show between rounds */if(G.r+1>=G.qs.length)G.ph='end';else{G.r++;G.ph='q'}G.t0=Date.now();push()}
 const rk=()=>G.gid+':'+G.r;
 const reply=id=>{const a=id===pid?my.a:live().find(p=>p.presence.id===id&&p.presence.a?.k===rk())?.presence.a;return a&&a.k===rk()?a:null};
 function reveal(){G.res[G.r]=G.pl.map(p=>{const a=reply(p.id),i=a&&Number.isInteger(a.i)&&P[a.i]?a.i:-1;const x=(p.id===pid?my.x:live().find(z=>z.presence.id===p.id&&z.presence.x?.k===rk())?.presence.x);return[i,yards(G.qs[G.r],i),x&&x.k===rk()&&Array.isArray(x.l)?x.l.filter(j=>Number.isInteger(j)&&P[j]).slice(0,5):[],here(p.id)||a?0:1]});G.ph='r';G.t0=Date.now();push()}
@@ -298,7 +298,7 @@ function drawLobby(){
   view='lobby';const h=isHost();
   app.innerHTML=top_('Private lobby')+`<section class="codebox"><p>Lobby code</p><p class="num" id="lc">${esc(code)}</p><button id="copy">Copy invite link</button></section>
 <section class="card"><h2 style="font-size:28px">${G.pl.length} of ${MAX} players</h2><div class="seats">${G.pl.map((p,k)=>{return `<div class="seat">${hel(p.c)}${esc(p.n)}<small>${p.id===pid?'You':''}${p.id===G.h?(p.id===pid?', host':'Host'):''}</small>${h&&p.id!==pid?`<button data-k="${k}" aria-label="Remove ${esc(p.n)}">Remove</button>`:''}</div>`}).join('')}${G.pl.length<MAX?`<div class="seat open">${hel(4)}${MAX-G.pl.length} open</div>`:''}</div>
-<div class="row" style="margin-bottom:14px">${sel('s-n','Rounds',[[5,5],[7,7],[10,10]],G.set.n)+sel('s-s','Seconds per round',[[15,15],[20,20],[30,30],[45,45],[60,60]],G.set.s)+sel('s-t','Tries',[[1,'1'],[3,'3'],[5,'5']],G.set.t)+sel('s-m','Questions',[['all','2000 to today'],['yr','Specific years only'],['off','Offense'],['def','Defense'],['leg','All-time legends'],['mix','Everything, legends too']],G.set.m)}${okCrew(G.crew)?sel('s-c','Leaderboard',h?[...crews.map(c=>[c.id,esc(c.name)]),['new','Start a new crew']]:[[G.crew.id,esc(cname(G.crew.name))]],G.crew.id):''}</div>
+<div class="row" style="margin-bottom:14px">${sel('s-n','Rounds',[[5,5],[7,7],[10,10],[15,15],[20,20]],G.set.n)+sel('s-s','Seconds per round',[[15,15],[20,20],[30,30],[45,45],[60,60]],G.set.s)+sel('s-t','Tries',[[1,'1'],[3,'3'],[5,'5']],G.set.t)+sel('s-m','Questions',[['all','2000 to today'],['yr','Specific years only'],['off','Offense'],['def','Defense'],['leg','All-time legends'],['mix','Everything, legends too']],G.set.m)}${okCrew(G.crew)?sel('s-c','Leaderboard',h?[...crews.map(c=>[c.id,esc(c.name)]),['new','Start a new crew']]:[[G.crew.id,esc(cname(G.crew.name))]],G.crew.id):''}</div>
 ${h?`<button id="go" style="width:100%">${G.pl.length>1?'Start game':'Start alone'}</button>`:'<p><b>Waiting for the host to start.</b></p>'}</section>
 <p class="fine">Send friends the invite link, or have them open this site and type the code. No account needed.</p>`;
   $('#copy').onclick=e=>{const u=location.origin+'/?code='+code;navigator.clipboard?.writeText(u).then(()=>e.target.textContent='Link copied',()=>e.target.textContent=u)??(e.target.textContent=u)};
