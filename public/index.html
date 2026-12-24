@@ -181,7 +181,7 @@ const live=()=>solo?[{presence:{id:pid,n:name,...my}}]:peers.filter(p=>p.presenc
 const here=id=>id===pid||live().some(p=>p.presence.id===id);
 const isHost=()=>G&&G.h===pid;
 function say(o){Object.assign(my,o);if(lobby)lobby.presence(o).catch(()=>{})}
-function save(){SS('db_game4',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
+function save(){SS('db_game5',G?JSON.stringify({code,solo,G,a:my.a||null}):null)}
 function push(){G.v++;save();if(!solo)say({g:G});changed()}
 function valid(g){return g&&typeof g==='object'&&Array.isArray(g.pl)&&g.pl.length<=MAX&&g.pl.every(p=>p&&typeof p.id==='string'&&typeof p.n==='string')&&Array.isArray(g.qs)&&g.qs.every(q=>Q[q])&&Array.isArray(g.res)&&g.res.every(Array.isArray)&&g.set&&['lobby','q','r','end'].includes(g.ph)&&(g.ph==='lobby'||g.r<g.qs.length)}
 function onPeers(list){
@@ -207,7 +207,7 @@ async function enter(c,host){
   if(!room){homeErr='Live lobbies are not available right now.';view='';home();return}
   code=c;solo=false;homeErr='';
   app.innerHTML='<div class="top"><h1>Finding lobby '+esc(c)+'…</h1></div>';view='wait';
-  try{lobby=await room.join('deepbench4-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
+  try{lobby=await room.join('deepbench5-'+c.toLowerCase())}catch(e){leave(e?.code==='limit_reached'?'Too many lobbies are open. Try again shortly.':'Could not reach the lobby. Check your connection and try again.');return}
   joinedAt=Date.now();
   my={id:pid,n:name,g:null,a:my.a||null};lobby.presence(my).catch(()=>{});
   drop=[lobby.onPeers(ch=>onPeers(ch.peers),()=>leave('The connection to the lobby was lost.'))];
@@ -219,18 +219,20 @@ function leave(msg=''){
 const fresh=alone=>({crew:alone?null:crews[0]||newCrew(),h:pid,ep:0,v:0,gid:rid(5),ph:'lobby',pl:[{id:pid,n:name,c:0}],set:{n:7,s:30,t:3,m:'all'},qs:[],r:0,res:[],t0:Date.now(),kick:[]});
 
 /* ---------- host duties ---------- */
+const qh=k=>{let x=7;for(const c of Q[k].q)x=(x*31+c.charCodeAt(0))>>>0;return x.toString(36)};
+const seenList=()=>{try{const a=JSON.parse(LS('db_seen5')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}};
+function saw(k){const x=qh(k),a=seenList();if(!a.includes(x))LS('db_seen5',JSON.stringify([...a,x].slice(-1500)))}
 const inMode={all:q=>!q.c.startsWith('leg'),yr:q=>!!q.k,off:q=>['off','col'].includes(q.c),def:q=>q.c==='def',leg:q=>q.c.startsWith('leg'),mix:()=>true};
 function pickQs(){
-  let old=[];try{old=JSON.parse(LS('db_seen4')||'[]')}catch(e){}
-  const seen=new Set(old),fit=inMode[G.set.m]||inMode.all,year={},rest={},mix=a=>{for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a};
-  Q.forEach((q,k)=>{if(!fit(q)||(seen.has(k)&&G.set.m!=='leg'))return;
-    const o=q.k?year:rest;(o[q.c+(q.k||(q.q.includes(' for the ')?'t':''))]??=[]).push(k)});
+  const seen=new Set(seenList()),fit=inMode[G.set.m]||inMode.all,year={},rest={},mix=a=>{for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a};
+  Q.forEach((q,k)=>{if(!fit(q)||(G.set.m!=='leg'&&seen.has(qh(k))))return;
+    const o=q.k?year:rest;(o[q.c+(q.k||(q.c!=='st'&&q.q.includes(' for the ')?'t':''))]??=[]).push(k)});
   // about half of each game is tied to a specific year
   const n=G.set.n,ny=G.set.m==='yr'?n:Object.keys(year).length?Math.round(n*.5):0;
-  const draw=(pool,n)=>{const out=[];let keys=[];while(out.length<n){if(!keys.length)keys=mix(Object.keys(pool).filter(k=>pool[k].length));if(!keys.length)break;const l=pool[keys.pop()];if(l.length)out.push(l.splice(Math.random()*l.length|0,1)[0])}return out};
+  const draw=(pool,n)=>{const out=[];let keys=[];while(out.length<n){if(!keys.length)keys=Object.keys(pool).filter(k=>pool[k].length).map(k=>[Math.random()**(1/(k==='st'?1.5:Math.sqrt(pool[k].length))),k]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);if(!keys.length)break;const l=pool[keys.pop()];if(l.length)out.push(l.splice(Math.random()*l.length|0,1)[0])}return out};
   const y=draw(year,ny),out=mix([...y,...draw(rest,n-y.length)]);
   if(out.length<n)out.push(...draw(year,n-out.length));
-  LS('db_seen4',JSON.stringify([...old,...out].slice(-600)));return out}
+  out.forEach(saw);return out}
 function kickoff(){G.qs=pickQs();G.gid=rid(5);G.r=0;G.res=[];G.ph='q';G.t0=Date.now();push()}
 function next(){if(!isHost()||G.ph!=='r')return;if(G.r+1>=G.qs.length)G.ph='end';else{G.r++;G.ph='q'}G.t0=Date.now();push()}
 const rk=()=>G.gid+':'+G.r;
@@ -306,7 +308,7 @@ ${h?`<button id="go" style="width:100%">${G.pl.length>1?'Start game':'Start alon
 }
 let tries=0,hits=[],cur=0,tried=[];
 function drawQ(){
-  const v='q'+rk();if(view===v){patch();return}view=v;const q=Q[G.qs[G.r]];
+  const v='q'+rk();if(view===v){patch();return}view=v;const q=Q[G.qs[G.r]];saw(G.qs[G.r]);
   let t=null;try{t=JSON.parse(SS('db_tried'))}catch(e){}tried=t&&t.k===rk()?t.l:[];tries=G.set.t-tried.length;hits=[];
   app.innerHTML=top_(`Round ${G.r+1} of ${G.qs.length}`)+`<div class="clock"><i id="bar"></i></div><h2 class="q">${esc(q.q)}</h2><p class="hint">Fewest ${esc(q.u)} wins. <b id="sec"></b></p>
 <div class="find" id="find"><input id="guess" aria-label="Player name" placeholder="Type a player's name" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words"><ul id="hits"></ul></div><p class="msg" id="msg" role="status"></p><div class="strip" id="strip"></div>`;
@@ -370,7 +372,7 @@ async function boot(){
   try{[P,Q]=await Promise.all([get('players.json'),get('questions.json')])}catch(e){$('#load').textContent='The player list did not load. Reload the page to try again.';return}
   const cw=new URLSearchParams(location.search).get('crew');if(cw&&/^[a-z0-9]{12}$/.test(cw)&&!crews.some(c=>c.id===cw))useCrew({id:cw,name:'Our crew'});else if(cw)useCrew(crews.find(c=>c.id===cw));
   K=P.map(p=>[p[0],...(p[5]||'').split('|')].filter(Boolean).map(norm));
-  let s=null;try{s=JSON.parse(SS('db_game4'))}catch(e){}
+  let s=null;try{s=JSON.parse(SS('db_game5'))}catch(e){}
   if(s&&s.solo&&valid(s.G)){solo=true;G=s.G;my={id:pid,n:name,a:s.a};changed()}else home();
   room=net;const inv=(new URLSearchParams(location.search).get('code')||'').toUpperCase();if(inv&&/^[A-Z]{5}$/.test(inv)&&view==='home')$('#code').value=inv;if(cw&&crews.length&&view==='home')openBoard();else if(crews[0])sync(crews[0].id);
   if(s&&!s.solo&&s.code&&view==='home'&&(!inv||inv===s.code)){const g=valid(s.G)?s.G:null;my.a=s.a;enter(s.code,g&&g.h===pid?g:null)}
