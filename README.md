@@ -17,4 +17,6 @@ Open http://localhost:3000.
 
 Run only one instance, because lobbies live in that server's memory. A restart drops the connections for a moment; players reconnect on their own.
 
-Stats: nflverse (https://github.com/nflverse/nflverse-data), regular season, 1999 through week 15 of 2026.
+Stats: nflverse (https://github.com/nflverse/nflverse-data, CC BY 4.0), regular season, 1999 through week 15 of 2026.
+
+Questions with a category of legO or legD in questions.json are adapted from Wikipedia's lists of NFL career and annual leaders and are shared under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
